@@ -174,10 +174,78 @@ export function createUi(state, actions) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastNode?.classList.remove('is-on'), 2200);
   }
+  function showTitle() {
+    const root = document.getElementById('title');
+    if (!root) return;
+    const card = el('div', 'card');
+    const h1 = el('h1', null, 'LEMON LANE');
+    h1.classList.add('wordmark');
+    const sub = el('p', 'sub subtitle', 'from one lemonade stand to a café empire');
+    const hint = el('p', 'hint controls', 'Click a card, then a slot to build · Space pause · 1-6 build · R report');
+    const play = el('button', 'primary btn', 'Play');
+    play.type = 'button';
+    play.addEventListener('click', () => actions.start?.());
+    card.append(h1, sub, hint, play);
+    root.replaceChildren(card);
+    root.hidden = false;
+    root.classList.add('is-open');
+  }
+
+  function hideTitle() {
+    const root = document.getElementById('title');
+    if (!root) return;
+    root.hidden = true;
+    root.classList.remove('is-open');
+  }
+
+  function showReport(s) {
+    const root = document.getElementById('report');
+    if (!root || !s) return;
+    const card = el('div', 'card report-card');
+    card.append(el('h2', null, s.won ? 'Café Empire!' : `Day ${s.day} closed`));
+    const list = el('div', 'report-rows');
+    const last = (s.history || [])[s.history.length - 1] || {};
+    const rows = [
+      ['Revenue', money(last.revenue)], ['Ingredients', money(-(last.ingredients || 0))],
+      ['Wages', money(-(last.wages || 0))], ['Tips', money(last.tips)],
+      ['Net profit', money(last.net)], ['Customers served', String(last.served ?? 0)],
+      ['Walked out', String(last.walked ?? 0)],
+      ['Satisfaction', `${Math.round((last.satisfaction || 0) * 100)}%`],
+    ];
+    for (const [label, value] of rows) {
+      const row = el('div', 'row report-row');
+      row.append(el('span', null, label), el('strong', (last.net ?? 0) < 0 ? 'negative' : null, value));
+      list.append(row);
+    }
+    const chart = el('div', 'chart');
+    const entries = s.history || [];
+    const maxNet = Math.max(1, ...entries.map((e) => Math.abs(e.net || 0)));
+    entries.forEach((entry, i) => {
+      const bar = el('div', 'bar');
+      bar.style.height = `${Math.max(4, Math.round((Math.abs(entry.net || 0) / maxNet) * 100))}%`;
+      bar.dataset.value = money(entry.net || 0);
+      bar.append(el('small', null, `D${entry.day ?? i + 1}`));
+      chart.append(bar);
+    });
+    const next = el('button', 'primary btn', s.won ? 'Play on' : 'Next day');
+    next.type = 'button';
+    next.addEventListener('click', () => actions.nextDay?.());
+    card.append(list, chart, next);
+    root.replaceChildren(el('div', 'backdrop'), card);
+    root.hidden = false;
+  }
+
+  function hideReport() {
+    const root = document.getElementById('report');
+    if (!root) return;
+    root.hidden = true;
+    root.replaceChildren();
+  }
+
   return {
     el: null,
     get selectedType() { return selectedType; }, set selectedType(v) { selectedType = v; },
     get ghost() { return ghost; }, get panelOpen() { return panelOpen; },
-    mount, sync, showReport() {}, showTitle() {}, hideTitle() {}, toast, setGhost,
+    mount, sync, showReport, showTitle, hideTitle, hideReport, toast, setGhost,
   };
 }
