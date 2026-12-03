@@ -1,5 +1,5 @@
-import { CLOCK, SPEEDS, TICKS_PER_SECOND, VIEW, slotRects } from './config.js';
-import { buildAt, createState, finishDay, hireStaff, nextDay, sellAt, unlockNext, upgradeAt } from './state.js';
+import { BUILDINGS, CLOCK, SPEEDS, TICKS_PER_SECOND, VIEW, slotRects } from './config.js';
+import { buildAt, createState, finishDay, hireStaff, nextDay, sellAt, startDay, unlockNext, upgradeAt } from './state.js';
 import { createCustomerField } from './customers.js';
 import { drawScene } from './render.js';
 import { createUi } from './ui.js';
@@ -17,33 +17,111 @@ canvas.height = VIEW.height;
 
 const state = createState(seed);
 const field = createCustomerField(state, state.rng);
-slotRects();
+const rects = slotRects();
 
-const ui = createUi(state, {
-  setSpeed(n) { if (SPEEDS.includes(n)) { state.speed = n; state.paused = n === 0; } },
+let actx = null;
+function wake() {
+  if (state.audioReady) return;
+  state.audioReady = true;
+  try { actx ??= new (window.AudioContext || window.webkitAudioContext)(); } catch { state.audioReady = false; }
+}
+function blip(freq, dur = 0.12, type = 'square') {
+  if (state.muted || !state.audioReady || !actx) return;
+  try {
+    const osc = actx.createOscillator();
+    const gain = actx.createGain();
+    const t = actx.currentTime;
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain).connect(actx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  } catch { /* audio is best-effort */ }
+}
+window.addEventListener('pointerdown', wake);
+window.addEventListener('keydown', wake);
+
+let lastSpeed = 1;
+const actions = {
+  selectType(id) { state.selectedType = id; ui.selectedType = id; ui.setGhost(state.selectedSlot, id); },
+  setSpeed(n) { if (SPEEDS.includes(n)) { if (n > 0) lastSpeed = n; state.speed = n; state.paused = n === 0; } },
   setPrice(p) { state.price = p; },
-  build(slot, type) { if (state.phase === 'play' || state.phase === 'report') act(buildAt(state, slot, type)); },
+  build(slot, type) { const r = buildAt(state, slot, type); act(r); if (r && r.ok) blip(520); },
   upgrade(slot) { act(upgradeAt(state, slot)); },
   sell(slot) { act(sellAt(state, slot)); },
   unlock() { act(unlockNext(state)); },
   hire() { act(hireStaff(state)); },
-  next() { nextDay(state); ui.hideTitle(); },
-});
+  start() { ui.hideTitle(); startDay(state); state.phase = 'play'; },
+  nextDay() { nextDay(state); ui.hideReport?.(); state.phase = 'play'; },
+};
+
+const ui = createUi(state, actions);
 
 function act(r) { if (r && !r.ok) ui.toast(r.reason === 'money' ? 'Not enough money.' : 'Not possible right now.'); }
 
-const onEvent = (event) => { if (event && event.text) ui.toast(event.text); };
+const onEvent = (event) => {
+  if (!event) return;
+  if (event.type === 'sale') { blip(660); return; }
+  if (event.type === 'walkout') blip(420);
+  else if (event.type === 'dayend') blip(300);
+  if (event.text) ui.toast(event.text);
+};
 
 function tick() {
   state.hour += TICK * state.speed * ((CLOCK.closeHour - CLOCK.openHour) / CLOCK.daySeconds);
   if (state.hour >= CLOCK.closeHour) {
     state.hour = CLOCK.closeHour;
     finishDay(state);
+    onEvent({ type: 'dayend' });
     ui.showReport(state);
     return;
   }
   field.update(state, TICK * state.speed, onEvent);
 }
+
+function slotAt(e) {
+  const box = canvas.getBoundingClientRect();
+  const x = (e.clientX - box.left) * (VIEW.width / box.width);
+  const y = (e.clientY - box.top) * (VIEW.height / box.height);
+  return rects.find((s) => x >= s.x && x < s.x + s.width && y >= s.y && y < s.y + s.height) ?? null;
+}
+canvas.addEventListener('pointermove', (e) => {
+  const slot = slotAt(e);
+  ui.setGhost(slot ? slot.index : null, ui.selectedType ?? state.selectedType);
+});
+canvas.addEventListener('pointerleave', () => ui.setGhost(null, null));
+canvas.addEventListener('click', (e) => {
+  const slot = slotAt(e);
+  if (!slot) { state.selectedSlot = null; ui.setGhost(null, null); return; }
+  const typeId = ui.selectedType ?? state.selectedType;
+  if (typeId && (state.phase === 'play' || state.phase === 'report')) actions.build(slot.index, typeId);
+  else state.selectedSlot = slot.index;
+});
+
+const panel = (id, hidden) => { const n = document.getElementById(id); if (n) n.hidden = hidden; };
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
+  if (digit >= 0) { actions.selectType(BUILDINGS[digit].id); return; }
+  if (e.key === ' ') { e.preventDefault(); actions.setSpeed(state.speed > 0 ? 0 : lastSpeed); return; }
+  if (e.key === '-' || e.key === '=') {
+    const i = SPEEDS.indexOf(state.speed);
+    actions.setSpeed(SPEEDS[(i + (e.key === '=' ? 1 : -1) + SPEEDS.length) % SPEEDS.length]);
+    return;
+  }
+  const key = e.key.toLowerCase();
+  if (key === 'b') { const pal = document.getElementById('palette'); if (pal) pal.hidden = !pal.hidden; }
+  else if (key === 'r') { if (state.phase === 'report') ui.showReport(state); }
+  else if (e.key === 'Escape') {
+    state.selectedSlot = null;
+    state.selectedType = null;
+    ui.setGhost(null, null);
+    ['palette', 'inspector', 'report', 'help'].forEach((id) => panel(id, true));
+  }
+});
 
 function letterbox() {
   const scale = Math.min(window.innerWidth / VIEW.width, window.innerHeight / VIEW.height);
