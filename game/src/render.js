@@ -1,141 +1,179 @@
-// Drawing only: the world's state and the current screen in, pixels out. The 1280x720 playfield
-// is scaled to fit the window and centred, the margin filled with the backdrop colour. Flat
-// rectangles and circles, canvas text for the HUD and the panels. Text that holds a number is
-// rebuilt only when the number changes, so a frame allocates nothing.
-import { FIELD, FONT, LIVES, PALETTE } from './config.js';
-import { KIND_COIN } from './world.js';
+// Static plaza and slot grid. Customers, buildings, and HUD are drawn elsewhere.
+import { BUILDINGS, COLORS, PLAZA, VIEW, buildingById, slotRects, unlockCostFor } from './config.js';
 
-export const SCREEN_TITLE = 'title';
-export const SCREEN_PLAY = 'play';
-export const SCREEN_PAUSED = 'paused';
-export const SCREEN_OVER = 'over';
+const FONT = '600 14px -apple-system, "Segoe UI", Roboto, sans-serif';
+const RECTS = slotRects();
+const CLOUDS = [[80, 48, 1], [360, 72, 0.72], [720, 40, 1.15], [1040, 68, 0.85]];
+const PX = PLAZA.x, PY = PLAZA.y, PW = PLAZA.width, PH = PLAZA.height;
 
-/** The panel's width; its height grows with its lines: room for the title, the lines and the prompt. */
-const PANEL = { width: 600, top: 134, line: 34, bottom: 70 };
-const LIFE_SIZE = 20;
-const LIFE_GAP = 8;
-
-function cachedLabel(prefix) {
-  let value = -1;
-  let text = '';
-  return function label(next) {
-    if (next !== value) {
-      value = next;
-      text = prefix + next;
-    }
-    return text;
-  };
+function rr(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
 }
 
-export function createRenderer(canvas) {
-  const context = canvas.getContext('2d');
-  const view = { scale: 1, x: 0, y: 0 };
-  const scoreLabel = cachedLabel('Score ');
-  const levelLabel = cachedLabel('Level ');
-  const finalLabel = cachedLabel('Score ');
-  const bestLabel = cachedLabel('Best ');
-
-  function resize() {
-    const ratio = window.devicePixelRatio || 1;
-    const width = Math.round(window.innerWidth * ratio);
-    const height = Math.round(window.innerHeight * ratio);
-    canvas.width = width;
-    canvas.height = height;
-    view.scale = Math.min(width / FIELD.width, height / FIELD.height);
-    view.x = (width - FIELD.width * view.scale) / 2;
-    view.y = (height - FIELD.height * view.scale) / 2;
+function drawSky(ctx, hour, timeMs) {
+  const h = Number.isFinite(hour) ? hour : 12;
+  const night = h < 7 || h >= 19.5, dusk = h >= 17 && h < 19.5, dawn = h >= 7 && h < 9;
+  const g = ctx.createLinearGradient(0, 0, 0, PY + 36);
+  g.addColorStop(0, night ? '#243556' : dawn ? '#ffd7b0' : dusk ? '#ffb089' : '#b9e4f5');
+  g.addColorStop(1, night ? COLORS.skyNight : dawn ? COLORS.skyDawn : dusk ? COLORS.skyDusk : COLORS.skyDay);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+  const t = Math.max(0, Math.min(1, (h - 6) / 15));
+  const ox = 180 + t * 920, oy = Math.max(46, 168 - Math.sin(t * Math.PI) * 110);
+  ctx.beginPath();
+  ctx.fillStyle = night ? '#f4f0e4' : 'rgba(255,236,170,0.85)';
+  ctx.arc(ox, oy, night ? 16 : 28, 0, Math.PI * 2); ctx.fill();
+  if (night) {
+    ctx.beginPath(); ctx.fillStyle = COLORS.skyNight;
+    ctx.arc(ox + 7, oy - 3, 13, 0, Math.PI * 2); ctx.fill();
   }
-
-  const fonts = new Map();
-  function text(value, x, y, size, color, align) {
-    if (!fonts.has(size)) fonts.set(size, `${size}px ${FONT}`);
-    context.font = fonts.get(size);
-    context.fillStyle = color;
-    context.textAlign = align;
-    context.fillText(value, x, y);
+  const drift = ((timeMs || 0) / 80) % (VIEW.width + 220);
+  ctx.fillStyle = night ? 'rgba(210,220,235,0.28)' : 'rgba(255,255,255,0.82)';
+  for (const [cx, cy, s] of CLOUDS) {
+    const x = ((cx + drift) % (VIEW.width + 200)) - 80;
+    ctx.beginPath();
+    ctx.ellipse(x, cy, 46 * s, 16 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 28 * s, cy + 4, 28 * s, 12 * s, 0, 0, Math.PI * 2); ctx.fill();
   }
-
-  function drawField(state) {
-    context.fillStyle = PALETTE.sky;
-    context.fillRect(0, 0, FIELD.width, FIELD.height);
-    context.fillStyle = PALETTE.ground;
-    context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
-
-    const items = state.items;
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item.active) continue;
-      if (item.kind === KIND_COIN) {
-        context.fillStyle = PALETTE.coin;
-        context.beginPath();
-        context.arc(item.x + item.width / 2, item.y + item.height / 2, item.width / 2, 0, Math.PI * 2);
-        context.fill();
-      } else {
-        context.fillStyle = PALETTE.block;
-        context.fillRect(item.x, item.y, item.width, item.height);
-      }
-    }
-
-    const player = state.player;
-    // Blink while invulnerable after a hit: hidden on every other tenth of a second.
-    if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
-      context.fillStyle = PALETTE.player;
-      context.fillRect(player.x, player.y, player.width, player.height);
+  const base = PY + 8, peaks = [40, 78, 52, 96, 44, 70, 110, 58, 84, 48, 72, 100, 56];
+  const step = VIEW.width / peaks.length;
+  ctx.fillStyle = night ? '#162033' : dusk ? '#5d7288' : '#6f8ea3';
+  ctx.beginPath();
+  ctx.moveTo(0, base);
+  for (let i = 0; i < peaks.length; i += 1) {
+    ctx.lineTo(i * step, base - peaks[i]);
+    ctx.lineTo((i + 0.72) * step, base - peaks[i]);
+  }
+  ctx.lineTo(VIEW.width, base); ctx.closePath(); ctx.fill();
+  if (night || dusk) {
+    ctx.fillStyle = 'rgba(255,214,140,0.85)';
+    for (let i = 0; i < peaks.length; i += 2) {
+      ctx.fillRect(i * step + 8, base - peaks[i] + 16, 5, 6);
+      ctx.fillRect(i * step + 18, base - peaks[i] + 28, 5, 6);
     }
   }
+  return night || dusk;
+}
 
-  function drawHud(state) {
-    context.textBaseline = 'top';
-    text(scoreLabel(state.score), 24, 20, 28, PALETTE.text, 'left');
-    text(levelLabel(state.level), FIELD.width / 2, 20, 28, PALETTE.text, 'center');
-    const firstLife = FIELD.width - 24 - LIVES * (LIFE_SIZE + LIFE_GAP) + LIFE_GAP;
-    text('Lives', firstLife - 12, 20, 28, PALETTE.text, 'right');
-    for (let life = 0; life < LIVES; life += 1) {
-      context.fillStyle = life < state.lives ? PALETTE.player : PALETTE.ground;
-      context.fillRect(firstLife + life * (LIFE_SIZE + LIFE_GAP), 24, LIFE_SIZE, LIFE_SIZE);
-    }
+function drawGround(ctx) {
+  const walkY = PY + PH - 18;
+  ctx.fillStyle = '#cfc6ba'; ctx.fillRect(0, walkY, VIEW.width, VIEW.height - walkY);
+  ctx.strokeStyle = '#a89a88';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, walkY + 6); ctx.lineTo(VIEW.width, walkY + 6);
+  ctx.moveTo(0, walkY + 12); ctx.lineTo(VIEW.width, walkY + 12);
+  ctx.stroke();
+  ctx.fillStyle = COLORS.plaza; ctx.fillRect(PX, PY, PW, PH - 18);
+  for (let n = 0; n < 266; n += 1) {
+    const row = (n / 19) | 0, col = (n % 19) - 1;
+    ctx.fillStyle = (row + col) % 3 === 0 ? COLORS.cobbleDark : COLORS.cobble;
+    rr(ctx, PX + (row % 2 ? 18 : 0) + col * 52, PY + 10 + row * 36, 46, 28, 4); ctx.fill();
   }
+  ctx.fillStyle = 'rgba(120,90,60,0.13)';
+  ctx.beginPath();
+  ctx.ellipse(PX + 140, PY + 220, 36, 14, 0.4, 0, Math.PI * 2);
+  ctx.ellipse(PX + 640, PY + 380, 48, 16, -0.2, 0, Math.PI * 2); ctx.fill();
+  const shade = ctx.createRadialGradient(640, 400, 180, 640, 400, 640);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(40,28,18,0.28)');
+  ctx.fillStyle = shade; ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+}
 
-  function drawPanel(title, lines, prompt) {
-    const height = PANEL.top + lines.length * PANEL.line + PANEL.bottom;
-    const x = (FIELD.width - PANEL.width) / 2;
-    const y = (FIELD.height - height) / 2;
-    context.fillStyle = PALETTE.panel;
-    context.fillRect(x, y, PANEL.width, height);
-    context.textBaseline = 'alphabetic';
-    text(title, FIELD.width / 2, y + 78, 48, PALETTE.text, 'center');
-    for (let index = 0; index < lines.length; index += 1) {
-      text(lines[index], FIELD.width / 2, y + PANEL.top + index * PANEL.line, 22, PALETTE.muted, 'center');
-    }
-    text(prompt, FIELD.width / 2, y + height - 40, 24, PALETTE.coin, 'center');
+function blob(ctx, x, y) {
+  ctx.beginPath();
+  ctx.arc(x, y, 26, 0, Math.PI * 2);
+  ctx.arc(x - 16, y + 8, 18, 0, Math.PI * 2);
+  ctx.arc(x + 16, y + 6, 18, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawProps(ctx, glow) {
+  ctx.fillStyle = COLORS.trunk;
+  ctx.fillRect(PX + 22, PY + 470, 12, 46); ctx.fillRect(PX + PW - 34, PY + 478, 12, 46);
+  ctx.fillStyle = COLORS.tree;
+  blob(ctx, PX + 28, PY + 470); blob(ctx, PX + PW - 28, PY + 478);
+  const lamps = [PX + 70, PX + PW / 2, PX + PW - 70];
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = COLORS.lamp;
+  for (let i = 0; i < 3; i += 1) {
+    const x = lamps[i], y = i === 1 ? PY + 8 : PY + 24;
+    ctx.beginPath(); ctx.moveTo(x, y + 70); ctx.lineTo(x, y); ctx.stroke();
+    ctx.fillStyle = glow ? 'rgba(255,210,122,0.28)' : 'rgba(0,0,0,0)';
+    ctx.beginPath(); ctx.arc(x, y, glow ? 28 : 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = glow ? COLORS.lampGlow : '#d9d2c6';
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
   }
-
-  const TITLE_LINES = ['Dodge the red blocks. Catch the gold coins.', 'Move with ← → or A D.  Pause with P.', ''];
-  const PAUSED_LINES = ['The blocks will wait for you.'];
-  const OVER_LINES = ['', ''];
-
-  /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
-  function draw(state, screen, best) {
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.fillStyle = PALETTE.backdrop;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-    drawField(state);
-    if (screen === SCREEN_TITLE) {
-      TITLE_LINES[2] = bestLabel(best);
-      drawPanel('Block Dodger', TITLE_LINES, 'Press Space or click to start');
-      return;
-    }
-    drawHud(state);
-    if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
-    else if (screen === SCREEN_OVER) {
-      OVER_LINES[0] = finalLabel(state.score);
-      OVER_LINES[1] = bestLabel(best);
-      drawPanel('Game over', OVER_LINES, 'Press Space or click to play again');
-    }
+  const by = PY - 18;
+  ctx.strokeStyle = COLORS.ink;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(PX, by); ctx.lineTo(PX + PW, by); ctx.stroke();
+  for (let i = 0; i < 14; i += 1) {
+    const x = PX + i * (PW / 14) + 6;
+    ctx.fillStyle = COLORS.bunting[i % COLORS.bunting.length];
+    ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + 16, by); ctx.lineTo(x + 8, by + 18); ctx.closePath(); ctx.fill();
   }
+}
 
-  resize();
-  window.addEventListener('resize', resize);
-  return { draw };
+function drawSlots(ctx, state, ui) {
+  const unlocked = state?.unlocked ?? 0;
+  const buildings = state?.buildings ?? [];
+  const nextCost = unlockCostFor(unlocked);
+  const picked = buildingById(ui?.selectedType)?.cost ?? BUILDINGS[0].cost;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < RECTS.length; i += 1) {
+    if (buildings[i] || i > unlocked || (i === unlocked && !nextCost)) continue;
+    const r = RECTS[i], locked = i >= unlocked, cx = r.x + r.width / 2;
+    ctx.save();
+    ctx.translate(cx, r.y + r.height - 4);
+    ctx.scale(1, 0.35);
+    ctx.fillStyle = 'rgba(60,40,20,0.18)';
+    ctx.beginPath(); ctx.ellipse(0, 0, r.width * 0.36, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.setLineDash(locked ? [] : [7, 6]);
+    ctx.strokeStyle = locked ? 'rgba(90,70,50,0.55)' : COLORS.slot;
+    ctx.fillStyle = COLORS.slotFill;
+    ctx.lineWidth = 2;
+    rr(ctx, r.x, r.y, r.width, r.height, 12);
+    ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = COLORS.ink;
+    ctx.font = locked ? FONT : '600 28px -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(locked ? '\U0001f512' : '+', cx, r.y + r.height / 2 - 8);
+    ctx.font = FONT;
+    ctx.fillStyle = COLORS.cream;
+    rr(ctx, cx - 28, r.y + r.height - 28, 56, 18, 8); ctx.fill();
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(`$${locked ? nextCost : picked}`, cx, r.y + r.height - 19);
+  }
+  const ghost = ui?.ghost, slot = ghost && RECTS[ghost.slot], type = ghost && buildingById(ghost.typeId);
+  if (!slot || !type) return;
+  ctx.save();
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = (state?.money ?? 0) + 1e-6 >= type.cost ? '#3aaa6a' : '#d04545';
+  rr(ctx, slot.x + 18, slot.y + 28, slot.width - 36, slot.height - 40, 8); ctx.fill();
+  ctx.fillStyle = type.roof;
+  ctx.beginPath();
+  ctx.moveTo(slot.x + 12, slot.y + 36);
+  ctx.lineTo(slot.x + slot.width / 2, slot.y + 8);
+  ctx.lineTo(slot.x + slot.width - 12, slot.y + 36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawScene(ctx, state, field, ui, timeMs) {
+  const glow = drawSky(ctx, state?.hour ?? 12, timeMs);
+  drawGround(ctx);
+  drawProps(ctx, glow);
+  drawSlots(ctx, state, ui);
+  void field;
 }
