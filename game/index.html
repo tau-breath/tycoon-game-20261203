@@ -1,19 +1,37 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodger</title>
-<style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LEMON LANE — a street-corner tycoon</title>
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    #status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
 </head>
 <body>
-<canvas id="game" aria-label="Block Dodger: move the paddle left and right to dodge falling blocks and catch coins"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+  <main id="stage" aria-label="Lemon Lane, a street-corner tycoon">
+    <canvas id="scene" width="1280" height="720" aria-label="Lemon Lane street scene"></canvas>
+    <header id="hud" aria-label="Business status"></header>
+    <nav id="palette" aria-label="Build shops"></nav>
+    <aside id="inspector" aria-label="Shop inspector" hidden></aside>
+    <section id="log" aria-label="Activity log"></section>
+    <section id="report" aria-label="Daily report" hidden></section>
+    <section id="title" aria-label="Lemon Lane title screen"></section>
+    <section id="help" aria-label="How to play" hidden></section>
+    <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+    <p id="status" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

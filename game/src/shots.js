@@ -1,79 +1,91 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+// Staged screenshot scenes behind ?shot=plot|title|busy. Each seeds a fresh state with the real
+// helpers so the frame is a truthful moment of play, and the same seed always gives the same frame.
+import { BUILDINGS, slotRects } from './config.js';
+import { createRng, buildAt, hireStaff, pushLog } from './state.js';
 
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
+const SKINS = ['#f2c9a0', '#d9a06b', '#a8683f'];
+const HAIRS = ['#2e2620', '#6b4423', '#c9a24b', '#8a8f98'];
+const CLOTHES = ['#c44b86', '#3d2e8a', '#2f9e8f', '#e07a2f'];
 
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
-  }
-  return Infinity;
+function person(state, slot, phase, k) {
+  const rects = slotRects();
+  const rect = rects[slot % rects.length];
+  const rng = state.rng;
+  const side = k % 2 === 0 ? -1 : 1;
+  const queue = phase === 'queuing' || phase === 'ordering';
+  const x = queue ? rect.x + rect.width / 2 + side * (14 + k * 9) : side < 0 ? 24 : 1256;
+  const y = rect.y + rect.height - (queue ? 10 : 26) + (k % 3) * 7;
+  const customer = {
+    id: state.nextId++,
+    x,
+    y,
+    side,
+    targetSlot: slot,
+    phase,
+    patience: 0.6 + rng() * 0.4,
+    mood: 0.5 + rng() * 0.5,
+    color: CLOTHES[k % CLOTHES.length],
+    skin: SKINS[k % SKINS.length],
+    hair: HAIRS[(k * 2 + 1) % HAIRS.length],
+    shape: k % 3,
+    walkPhase: rng() * Math.PI * 2,
+    bubble: null,
+    serveLeft: 0,
+  };
+  state.customers.push(customer);
+  return customer;
 }
 
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
-  }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
+function seed(state, rng, money, day, unlocked) {
+  state.money = money;
+  state.day = day;
+  state.unlocked = unlocked;
+  state.rng = rng;
+  return state;
 }
 
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+export function applyShot(state, field, ui, params) {
+  const rng = createRng(Number(params.get('seed')) || 6);
+  const ids = BUILDINGS.map((b) => b.id);
+  if (field === 'plot') {
+    seed(state, rng, 340, 2, 6);
+    buildAt(state, 0, ids[0]);
+    buildAt(state, 1, ids[1]);
+    state.money = 340;
+    state.price = 1;
+    state.phase = 'play';
+    pushLog(state, 'Day 2 opens at the plaza.');
+    pushLog(state, 'Lemonade first, coffee next door.');
+    pushLog(state, 'Set a fair price and wait.');
+    return;
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
+  if (field === 'title') {
+    seed(state, rng, 5200, 5, 9);
+    const mix = [ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[1]];
+    mix.forEach((id, i) => buildAt(state, i, id));
+    state.money = 5200;
+    for (let k = 0; k < 6; k += 1) person(state, k % 4, 'queuing', k);
+    person(state, 0, 'arriving', 6);
+    person(state, 8, 'arriving', 7);
+    state.phase = 'play';
+    ui.showTitle();
+    return;
   }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+  seed(state, rng, 4300, 6, 9);
+  for (let i = 0; i < 9; i += 1) buildAt(state, i, ids[i % ids.length]);
+  state.money = 4300;
+  for (let s = 0; s < 4; s += 1) hireStaff(state);
+  for (let k = 0; k < 8; k += 1) person(state, k % 9, k % 3 === 0 ? 'ordering' : 'queuing', k);
+  person(state, 0, 'arriving', 8);
+  person(state, 8, 'arriving', 9);
+  state.hour = 14.33;
+  state.reputation = 4.2;
+  state.price = 1.1;
+  state.phase = 'play';
+  pushLog(state, 'Lunch rush in full swing.');
+  pushLog(state, 'All nine stands staffed.');
+  pushLog(state, 'Reputation holding at 4.2.');
+  pushLog(state, 'Dessert Bar queue is longest.');
+  pushLog(state, 'Arcade corner drawing eyes.');
+  pushLog(state, 'Keep the line moving.');
 }
