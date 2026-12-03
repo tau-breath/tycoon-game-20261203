@@ -1,7 +1,7 @@
-// Staged screenshot scenes behind ?shot=plot|title|busy. Each seeds a fresh state with the real
-// helpers so the frame is a truthful moment of play, and the same seed always gives the same frame.
+// Staged screenshot scenes behind ?shot=plot|title|busy|report|night. Each seeds a fresh state with
+// the real helpers so the frame is a truthful moment of play, and the same seed always gives the same frame.
 import { BUILDINGS, slotRects } from './config.js';
-import { createRng, buildAt, hireStaff, pushLog } from './state.js';
+import { createRng, buildAt, hireStaff, pushLog, startDay, finishDay, nextDay } from './state.js';
 
 const SKINS = ['#f2c9a0', '#d9a06b', '#a8683f'];
 const HAIRS = ['#2e2620', '#6b4423', '#c9a24b', '#8a8f98'];
@@ -24,6 +24,16 @@ function person(state, slot, phase, k) {
   return customer;
 }
 
+const REPORT_DAYS = [
+  { revenue: 420, wages: 40, tips: 24, served: 31, walked: 1, satisfaction: 0.64 },
+  { revenue: 505, wages: 55, tips: 28, served: 34, walked: 0, satisfaction: 0.68 },
+  { revenue: 468, wages: 70, tips: 30, served: 37, walked: 2, satisfaction: 0.62 },
+  { revenue: 640, wages: 90, tips: 42, served: 44, walked: 1, satisfaction: 0.72 },
+  { revenue: 715, wages: 120, tips: 48, served: 52, walked: 2, satisfaction: 0.78 },
+  { revenue: 590, wages: 110, tips: 44, served: 46, walked: 3, satisfaction: 0.7 },
+  { revenue: 880, wages: 160, tips: 55, served: 61, walked: 2, satisfaction: 0.85 },
+];
+
 export function applyShot(state, field, ui, params) {
   const rng = createRng(Number(params.get('seed')) || 6);
   const ids = BUILDINGS.map((b) => b.id);
@@ -36,7 +46,7 @@ export function applyShot(state, field, ui, params) {
     pushLog(state, 'Day 2 opens at the plaza.');
     pushLog(state, 'Lemonade first, coffee next door.');
     pushLog(state, 'Set a fair price and wait.');
-    return;
+    return true;
   }
   if (field === 'title') {
     state.money = 5200; state.day = 5; state.unlocked = 9;
@@ -46,9 +56,43 @@ export function applyShot(state, field, ui, params) {
     person(state, 0, 'arriving', 6);
     person(state, 8, 'arriving', 7);
     state.phase = 'play';
-    ui.showTitle();
-    return;
+    ui.showTitle?.();
+    return true;
   }
+  if (field === 'report') {
+    state.money = 1240; state.day = 1; state.unlocked = 6; state.phase = 'play';
+    for (let i = 0; i < 6; i += 1) buildAt(state, i, ids[i % ids.length]);
+    state.history = [];
+    let cash = state.money;
+    for (const row of REPORT_DAYS) {
+      startDay(state);
+      state.book = { revenue: row.revenue, ingredients: Math.round(row.revenue * 0.3), wages: row.wages, tips: row.tips, served: row.served, walked: row.walked, satisfaction: row.satisfaction * 20, satisfactionCount: 20 };
+      cash += row.revenue + row.tips - Math.round(row.revenue * 0.3) - row.wages;
+      state.money = cash;
+      finishDay(state);
+      nextDay(state);
+    }
+    state.book = { revenue: 900, ingredients: 270, wages: 160, tips: 60, served: 66, walked: 1, satisfaction: 0.85 * 20, satisfactionCount: 20 };
+    cash += 900 + 60 - 270 - 160;
+    state.money = cash;
+    finishDay(state);
+    ui.showReport?.(state);
+    return true;
+  }
+  if (field === 'night') {
+    state.money = 8200; state.day = 9; state.unlocked = 9; state.phase = 'play';
+    for (let i = 0; i < 9; i += 1) buildAt(state, i, ids[i % ids.length]);
+    [3, 1, 2, 1, 3, 2, 1, 2, 3].forEach((level, i) => { if (state.buildings[i]) state.buildings[i].level = level; });
+    state.money = 8200;
+    for (let k = 0; k < 5; k += 1) person(state, k % 9, 'queuing', k);
+    state.hour = 19.65; state.reputation = 4.6; state.price = 1.05; state.phase = 'play';
+    pushLog(state, 'Evening bump on the lane.');
+    pushLog(state, 'Rooftop Espresso is pulling lines.');
+    pushLog(state, 'Arcade corner drawing eyes.');
+    pushLog(state, 'Close out the day strong.');
+    return true;
+  }
+  if (field !== 'busy') return false;
   state.money = 4300; state.day = 6; state.unlocked = 9;
   for (let i = 0; i < 9; i += 1) buildAt(state, i, ids[i % ids.length]);
   state.money = 4300;
@@ -63,4 +107,5 @@ export function applyShot(state, field, ui, params) {
   pushLog(state, 'Dessert Bar queue is longest.');
   pushLog(state, 'Arcade corner drawing eyes.');
   pushLog(state, 'Keep the line moving.');
+  return true;
 }
