@@ -7,8 +7,8 @@ import { applyShot } from './shots.js';
 
 const TICK = 1 / TICKS_PER_SECOND;
 const params = new URLSearchParams(window.location.search);
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Date.now();
+const seedNum = Number.parseInt(params.get('seed') ?? '', 10);
+const seed = Number.isInteger(seedNum) ? seedNum : Date.now();
 
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
@@ -17,42 +17,22 @@ canvas.height = VIEW.height;
 
 const state = createState(seed);
 const field = createCustomerField(state, state.rng);
-const rects = slotRects();
-
-function fail(result) {
-  if (result && !result.ok) ui.toast(result.reason === 'money' ? 'Not enough money.' : 'Not possible right now.');
-}
+slotRects();
 
 const ui = createUi(state, {
-  setSpeed(n) {
-    if (SPEEDS.includes(n)) state.speed = n;
-    state.paused = n === 0;
-  },
-  setPrice(p) {
-    state.price = p;
-  },
-  build(slot, typeId) {
-    if (state.phase !== 'play' && state.phase !== 'report') return;
-    fail(buildAt(state, slot, typeId));
-  },
-  upgrade(slot) {
-    fail(upgradeAt(state, slot));
-  },
-  sell(slot) {
-    fail(sellAt(state, slot));
-  },
-  unlock() {
-    fail(unlockNext(state));
-  },
-  hire() {
-    fail(hireStaff(state));
-  },
-  next() {
-    nextDay(state);
-    ui.hideTitle();
-  },
+  setSpeed(n) { if (SPEEDS.includes(n)) { state.speed = n; state.paused = n === 0; } },
+  setPrice(p) { state.price = p; },
+  build(slot, type) { if (state.phase === 'play' || state.phase === 'report') act(buildAt(state, slot, type)); },
+  upgrade(slot) { act(upgradeAt(state, slot)); },
+  sell(slot) { act(sellAt(state, slot)); },
+  unlock() { act(unlockNext(state)); },
+  hire() { act(hireStaff(state)); },
+  next() { nextDay(state); ui.hideTitle(); },
 });
-ui.mount();
+
+function act(result) {
+  if (result && !result.ok) ui.toast(result.reason === 'money' ? 'Not enough money.' : 'Not possible right now.');
+}
 
 function onEvent(event) {
   if (event && event.text) ui.toast(event.text);
@@ -76,6 +56,7 @@ function letterbox() {
 }
 window.addEventListener('resize', letterbox);
 letterbox();
+ui.mount();
 
 let accumulator = 0;
 let last = performance.now();
@@ -96,8 +77,7 @@ function frame(now) {
 }
 
 document.title = `Lemon Lane — Day ${state.day}`;
-const staged = params.get('shot') ? applyShot(state, field, ui, params) : false;
-if (staged) {
+if (params.get('shot') && applyShot(state, field, ui, params)) {
   let painted = 0;
   requestAnimationFrame(function paint() {
     drawScene(ctx, state, field, ui, performance.now());
