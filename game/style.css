@@ -392,3 +392,11 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 #title{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(120% 100% at 50% 0%,rgba(11,53,51,.70),rgba(11,53,51,.94))}
 #title[hidden]{display:none}
 #title h1{margin:0;font-size:76px;letter-spacing:.08em;color:#fff7e6;text-shadow:0 8px 0 rgba(0,0,0,.18)}
+#report .card{display:block !important;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important;grid-template:none !important;grid-auto-rows:auto !important;width:600px;padding:24px 28px 22px;background:#fffaf0;color:#0f4744;border-radius:18px;box-shadow:0 24px 60px rgba(10,40,38,.45)}
+#report .card:hover,#report .card:active{transform:none;box-shadow:0 24px 60px rgba(10,40,38,.45)}
+#report .report-rows{display:block !important;margin:0 0 4px;border-top:0}
+#report .report-row{display:flex !important;justify-content:space-between;align-items:baseline;gap:16px;padding:6px 0;border-bottom:1px dashed #e5dcc6;font-size:15px}
+#report .report-row strong{font-size:15px;font-weight:700}
+#report .chart{display:flex !important;align-items:flex-end;gap:10px;height:110px;margin:18px 0 26px}
+#report .bar{min-height:4px}
+#report .card > button{display:block;width:100%;height:46px}
