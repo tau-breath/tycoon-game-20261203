@@ -25,7 +25,8 @@ function drawIcon(canvas, type) {
 export function createUi(state, actions) {
   let selectedType = state?.selectedType ?? null, ghost = null, panelOpen = false;
   const sig = {}, hud = {}, cards = [];
-  let inspectorBody = null, logList = null, toastNode = null, toastTimer = 0, statusNode = null;
+  let inspectorBody = null, logNode = null, toastNode = null, toastTimer = 0, statusNode = null;
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function setGhost(slot, typeId) { ghost = slot == null || typeId == null ? null : { slot, typeId }; selectedType = typeId ?? selectedType; }
 
@@ -86,10 +87,7 @@ export function createUi(state, actions) {
       inspectorBody = el('div', 'inspector-body');
       inspector.append(inspectorBody);
     }
-    if (log && !log.childElementCount) {
-      logList = el('ul', 'log-list');
-      log.append(logList);
-    }
+    logNode = log;
     sync(state);
   }
 
@@ -149,19 +147,14 @@ export function createUi(state, actions) {
           }
         }
       }
-      if (logList) {
-        const entries = (s.log || []).slice(0, 6);
-        const key = entries.map((e) => e.id).join(',');
+      if (logNode) {
+        const entries = (s.log || []).slice(-6).reverse().map((e) => (typeof e === 'string' ? { text: e } : e));
+        const key = entries.map((e) => e?.text ?? '').join('\u0001');
         if (sig.log !== key) {
           sig.log = key;
-          logList.replaceChildren();
-          for (const entry of entries) {
-            const li = el('li', 'log-item');
-            const dot = el('i', 'dot');
-            dot.style.background = DOT[String(entry.text || '').split(' ')[0]] || '#8a7560';
-            li.append(dot, el('span', 'log-text', entry.text));
-            logList.append(li);
-          }
+          logNode.innerHTML = `<div class="log-head">STREET WIRE</div>${entries
+            .map((e) => `<div class="log-row"><i></i><span>${esc(e?.text ?? '')}</span></div>`)
+            .join('')}`;
         }
       }
       if (statusNode) statusNode.textContent = `Day ${s.day ?? 1}, ${money(s.money)}`;

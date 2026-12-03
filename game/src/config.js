@@ -6,7 +6,7 @@ export const TICK = 1 / TICKS_PER_SECOND;
 export const VIEW = { width: 1280, height: 720 };
 
 /** Plaza drawing region. HUD and palette sit in the DOM, so the canvas is the whole frame. */
-export const PLAZA = { x: 36, y: 92, width: 900, height: 548 };
+export const PLAZA = { x: 36, y: 96, width: 872, height: 496 };
 
 export const SLOTS = {
   cols: 3,
@@ -231,19 +231,17 @@ export function serveSeconds(building, staffed) {
 
 /** Slot rectangles inside the plaza, row-major, top row is the back of the plaza. */
 export function slotRects() {
-  const gapX = 28;
-  const gapY = 22;
-  const cols = SLOTS.cols;
-  const rows = SLOTS.rows;
-  const width = (PLAZA.width - gapX * (cols + 1)) / cols;
-  const height = (PLAZA.height - gapY * (rows + 1) - 28) / rows;
+  const width = 268;
+  const height = 148;
+  const colX = [44, 312, 580];
+  const rowY = [104, 268, 432];
   const rects = [];
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
+  for (let row = 0; row < SLOTS.rows; row += 1) {
+    for (let col = 0; col < SLOTS.cols; col += 1) {
       rects.push({
-        index: row * cols + col,
-        x: PLAZA.x + gapX + col * (width + gapX),
-        y: PLAZA.y + gapY + 8 + row * (height + gapY),
+        index: row * SLOTS.cols + col,
+        x: colX[col],
+        y: rowY[row],
         width,
         height,
       });

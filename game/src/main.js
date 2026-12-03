@@ -153,8 +153,10 @@ if (params.get('shot') && applyShot(state, field, ui, params)) {
   ui.hideTitle?.();
   if (params.get('shot') !== 'report') ui.hideReport?.();
   let painted = 0;
+  ui.sync?.(state);
   requestAnimationFrame(function paint() {
     drawScene(ctx, state, field, ui, performance.now());
+    ui.sync(state);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
