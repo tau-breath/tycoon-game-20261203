@@ -12,7 +12,7 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,21 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Verify the hand-in before copying: the game page must exist and there must be at least three screenshots.
+if (!existsSync(join(here, 'game', 'index.html'))) {
+  console.error('main.ts: game/index.html is missing — the hand-in has no page to judge');
+  process.exitCode = 1;
+  process.exit(1);
+}
+const screenshotCount = existsSync(join(here, 'screenshots'))
+  ? readdirSync(join(here, 'screenshots')).filter((name) => !name.startsWith('.')).length
+  : 0;
+if (screenshotCount < 3) {
+  console.error(`main.ts: screenshots/ holds ${screenshotCount} file(s), fewer than 3 — add your PNG or JPEG screenshots`);
+  process.exitCode = 1;
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -49,6 +64,23 @@ try {
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+  process.exit(1);
+}
+
+// The hand-in is written: one line a person can read to confirm what left the machine.
+const gameFiles = countGameFiles(join(out, 'game'));
+const handedShots = readdirSync(join(out, 'screenshots')).filter((name) => !name.startsWith('.')).length;
+const dossierBytes = statSync(join(out, 'dossier.json')).size;
+console.log(`LEMON LANE handed in: ${gameFiles} game files, ${handedShots} screenshots, dossier ${dossierBytes} bytes`);
+
+/** Files under `dir`, at any depth; directories and special files are not counted. */
+function countGameFiles(dir: string): number {
+  let count = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) count += countGameFiles(join(dir, entry.name));
+    else if (entry.isFile()) count++;
+  }
+  return count;
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
