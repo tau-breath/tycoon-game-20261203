@@ -77,6 +77,12 @@ function drawGround(ctx) {
     ctx.fillStyle = (row + col) % 3 === 0 ? COLORS.cobbleDark : COLORS.cobble;
     rr(ctx, PX + (row % 2 ? 18 : 0) + col * 52, PY + 10 + row * 36, 46, 28, 4); ctx.fill();
   }
+  ctx.strokeStyle = 'rgba(110,80,50,0.28)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PX + 90, PY + 40); ctx.lineTo(PX + 90, PY + PH - 30);
+  ctx.moveTo(PX + 40, PY + 160); ctx.lineTo(PX + PW - 40, PY + 160);
+  ctx.stroke();
   ctx.fillStyle = 'rgba(120,90,60,0.13)';
   ctx.beginPath();
   ctx.ellipse(PX + 140, PY + 220, 36, 14, 0.4, 0, Math.PI * 2);
@@ -147,7 +153,7 @@ function drawSlots(ctx, state, ui) {
     ctx.setLineDash([]);
     ctx.fillStyle = COLORS.ink;
     ctx.font = locked ? FONT : '600 28px -apple-system, "Segoe UI", Roboto, sans-serif';
-    ctx.fillText(locked ? '\U0001f512' : '+', cx, r.y + r.height / 2 - 8);
+    ctx.fillText(locked ? '\u{1F512}' : '+', cx, r.y + r.height / 2 - 8);
     ctx.font = FONT;
     ctx.fillStyle = COLORS.cream;
     rr(ctx, cx - 28, r.y + r.height - 28, 56, 18, 8); ctx.fill();
