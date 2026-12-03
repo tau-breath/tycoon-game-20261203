@@ -30,13 +30,9 @@ const ui = createUi(state, {
   next() { nextDay(state); ui.hideTitle(); },
 });
 
-function act(result) {
-  if (result && !result.ok) ui.toast(result.reason === 'money' ? 'Not enough money.' : 'Not possible right now.');
-}
+function act(r) { if (r && !r.ok) ui.toast(r.reason === 'money' ? 'Not enough money.' : 'Not possible right now.'); }
 
-function onEvent(event) {
-  if (event && event.text) ui.toast(event.text);
-}
+const onEvent = (event) => { if (event && event.text) ui.toast(event.text); };
 
 function tick() {
   state.hour += TICK * state.speed * ((CLOCK.closeHour - CLOCK.openHour) / CLOCK.daySeconds);
@@ -71,9 +67,7 @@ function frame(now) {
   try {
     drawScene(ctx, state, field, ui, now);
     ui.sync(state);
-  } catch {
-    // A frame mid-transition may see half-built state; skip painting it.
-  }
+  } catch { /* a frame mid-transition may see half-built state */ }
 }
 
 document.title = `Lemon Lane — Day ${state.day}`;
