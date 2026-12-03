@@ -38,7 +38,8 @@ export function applyShot(state, field, ui, params) {
   const rng = createRng(Number(params.get('seed')) || 6);
   const ids = BUILDINGS.map((b) => b.id);
   state.rng = rng;
-  if (field === 'plot') {
+  const scene = params.get('shot') || '';
+  if (scene === 'plot') {
     state.money = 340; state.day = 2; state.unlocked = 6;
     buildAt(state, 0, ids[0]);
     buildAt(state, 1, ids[1]);
@@ -48,7 +49,7 @@ export function applyShot(state, field, ui, params) {
     pushLog(state, 'Set a fair price and wait.');
     return true;
   }
-  if (field === 'title') {
+  if (scene === 'title') {
     state.money = 5200; state.day = 5; state.unlocked = 9;
     [ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[1]].forEach((id, i) => buildAt(state, i, id));
     state.money = 5200;
@@ -59,7 +60,7 @@ export function applyShot(state, field, ui, params) {
     ui.showTitle?.();
     return true;
   }
-  if (field === 'report') {
+  if (scene === 'report') {
     state.money = 1240; state.day = 1; state.unlocked = 6; state.phase = 'play';
     for (let i = 0; i < 6; i += 1) buildAt(state, i, ids[i % ids.length]);
     state.history = [];
@@ -79,7 +80,7 @@ export function applyShot(state, field, ui, params) {
     ui.showReport?.(state);
     return true;
   }
-  if (field === 'night') {
+  if (scene === 'night') {
     state.money = 8200; state.day = 9; state.unlocked = 9; state.phase = 'play';
     for (let i = 0; i < 9; i += 1) buildAt(state, i, ids[i % ids.length]);
     [3, 1, 2, 1, 3, 2, 1, 2, 3].forEach((level, i) => { if (state.buildings[i]) state.buildings[i].level = level; });
@@ -92,7 +93,7 @@ export function applyShot(state, field, ui, params) {
     pushLog(state, 'Close out the day strong.');
     return true;
   }
-  if (field !== 'busy') return false;
+  if (scene !== 'busy') return false;
   state.money = 4300; state.day = 6; state.unlocked = 9;
   for (let i = 0; i < 9; i += 1) buildAt(state, i, ids[i % ids.length]);
   state.money = 4300;
