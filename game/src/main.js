@@ -150,6 +150,8 @@ function frame(now) {
 
 document.title = `Lemon Lane — Day ${state.day}`;
 if (params.get('shot') && applyShot(state, field, ui, params)) {
+  ui.hideTitle?.();
+  if (params.get('shot') !== 'report') ui.hideReport?.();
   let painted = 0;
   requestAnimationFrame(function paint() {
     drawScene(ctx, state, field, ui, performance.now());
