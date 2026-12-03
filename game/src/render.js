@@ -1,5 +1,6 @@
 // Static plaza and slot grid. Customers, buildings, and HUD are drawn elsewhere.
 import { BUILDINGS, COLORS, PLAZA, VIEW, buildingById, slotRects, unlockCostFor } from './config.js';
+import { drawBuilding, drawCustomer, drawParticles, drawStaff } from './sprites.js';
 
 const FONT = '600 14px -apple-system, "Segoe UI", Roboto, sans-serif';
 const RECTS = slotRects();
@@ -181,5 +182,18 @@ export function drawScene(ctx, state, field, ui, timeMs) {
   drawGround(ctx);
   drawProps(ctx, glow);
   drawSlots(ctx, state, ui);
-  void field;
+  const rects = RECTS;
+  const dusk = glow;
+  for (let i = 0; i < (state?.buildings?.length ?? 0); i += 1) {
+    const built = state.buildings[i];
+    const r = rects[i];
+    if (!built || !r) continue;
+    drawBuilding(ctx, r.x, r.y, r.width, r.height, built, { dusk });
+  }
+  for (const person of field?.customers ?? state?.customers ?? []) drawCustomer(ctx, person, timeMs);
+  for (const person of state?.staff ?? []) {
+    const r = person?.slot != null ? rects[person.slot] : null;
+    drawStaff(ctx, r ? { ...person, x: r.x + r.width - 22, y: r.y + r.height - 18 } : person, timeMs);
+  }
+  drawParticles(ctx, [...(field?.particles ?? state?.particles ?? []), ...(field?.floats ?? state?.floats ?? []).map((f) => ({ ...f, kind: 'float' }))]);
 }
