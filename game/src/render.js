@@ -371,6 +371,14 @@ function drawShopCard(ctx, rect, built, opts) {
   ctx.textBaseline = 'middle';
   ctx.fillText(shortName, x + w / 2, y + band / 2 + 1);
 
+  // Lv pill, top-right of the header band.
+  ctx.font = '700 12px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.fillStyle = '#fff6e2';
+  rr(ctx, x + w - 48, y + 8, 40, 18, 9);
+  ctx.fill();
+  ctx.fillStyle = '#3a2a12';
+  ctx.fillText(`Lv ${level}`, x + w - 28, y + 17);
+
   // Awning: striped scallops hanging just below the header.
   const stripes = Math.max(6, Math.round(w / 26)), sw = w / stripes, scallop = sw / 2;
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
@@ -402,14 +410,16 @@ function drawShopCard(ctx, rect, built, opts) {
   ctx.fillText(shortName, x + w / 2, counterY + 14);
 
   // Level stars, bottom-right of the counter band.
-  const starY = y + h - 14, starR = 6;
+  const starY = y + h - 15, starR = 7;
   for (let s = 0; s < 3; s += 1) {
-    const sxp = x + w - 20 - (2 - s) * 16;
+    const sxp = x + w - 22 - (2 - s) * 19;
     starPath(ctx, sxp, starY, starR);
-    ctx.fillStyle = s < level ? '#f7b731' : 'rgba(255,255,255,0.6)';
-    ctx.fill();
-    ctx.strokeStyle = '#8a5a00';
-    ctx.lineWidth = 1;
+    if (s < level) {
+      ctx.fillStyle = '#f7b731';
+      ctx.fill();
+    }
+    ctx.strokeStyle = s < level ? '#8a5a00' : 'rgba(138,90,0,0.25)';
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
   ctx.restore();
@@ -492,6 +502,12 @@ function drawSlots(ctx, state, ui) {
 export function drawScene(ctx, state, field, ui, timeMs) {
   const dusk = drawSky(ctx, state?.hour ?? 12, timeMs);
   drawGround(ctx);
+  // Soft warm glow behind the whole shop block.
+  const glow = ctx.createRadialGradient(640, 300, 20, 640, 300, 480);
+  glow.addColorStop(0, 'rgba(255,246,220,0.5)');
+  glow.addColorStop(1, 'rgba(255,246,220,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   drawSlotShadows(ctx, state);
   drawProps(ctx, dusk);
   drawSlots(ctx, state, ui);
@@ -502,8 +518,48 @@ export function drawScene(ctx, state, field, ui, timeMs) {
     try { drawShopCard(ctx, r, built, { dusk }); } catch { /* skip this one */ }
   }
   const crowd = field?.customers ?? state?.customers ?? [];
+  // Floating income texts over ordering customers.
+  const ordering = crowd.filter((c) => c && c.phase === 'ordering').slice(0, 4);
+  ctx.save();
+  ctx.font = '700 15px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#fffaf0';
+  ctx.fillStyle = '#1f7a4d';
+  for (let i = 0; i < ordering.length; i += 1) {
+    const c = ordering[i];
+    const inc = buildingById(state?.buildings?.[c.targetSlot]?.typeId)?.income ?? 6;
+    ctx.strokeText(`+$${Math.max(1, Math.round(inc))}`, c.x, c.y - 34 + Math.sin((timeMs || 0) / 420 + i) * 3);
+    ctx.fillText(`+$${Math.max(1, Math.round(inc))}`, c.x, c.y - 34 + Math.sin((timeMs || 0) / 420 + i) * 3);
+  }
+  ctx.restore();
   for (const person of crowd) {
     try { drawCustomer(ctx, person, timeMs); } catch { /* skip this one */ }
+  }
+  // Coin sparkles above the busiest slot.
+  const queueCounts = {};
+  for (const c of crowd) {
+    if (c && c.phase === 'queuing' && Number.isInteger(c.targetSlot)) queueCounts[c.targetSlot] = (queueCounts[c.targetSlot] || 0) + 1;
+  }
+  let busySlot = -1;
+  for (const slot of Object.keys(queueCounts)) {
+    if (busySlot < 0 || queueCounts[slot] > queueCounts[busySlot]) busySlot = Number(slot);
+  }
+  const busyRect = RECTS[busySlot];
+  if (busyRect) {
+    const bx = busyRect.x + busyRect.width / 2, by = busyRect.y;
+    ctx.save();
+    for (let i = 0; i < 3; i += 1) {
+      const sy = by - 20 - i * 18 + Math.sin((timeMs || 0) / 320 + i * 1.4) * 4;
+      ctx.beginPath(); ctx.arc(bx + (i - 1) * 12, sy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#f2c14e';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#c9971f';
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   if (crowd.length > 0) {
     ctx.save();

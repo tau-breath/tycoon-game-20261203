@@ -152,14 +152,14 @@ export function createUi(state, actions) {
         const key = entries.map((e) => e?.text ?? '').join('\u0001');
         if (sig.log !== key) {
           sig.log = key;
-          // Exactly one heading, then the rows — replaceChildren drops any
-          // stale children (including a duplicate heading) on every update.
-          const rows = entries.map((e) => {
+          // Rebuild from scratch: exactly one heading, then the rows (newest first).
+          logNode.textContent = '';
+          logNode.append(el('div', 'log-head', 'STREET WIRE'));
+          entries.forEach((e) => {
             const row = el('div', 'log-row');
             row.append(el('i'), el('span', null, e?.text ?? ''));
-            return row;
+            logNode.append(row);
           });
-          logNode.replaceChildren(el('div', 'log-head', 'STREET WIRE'), ...rows);
         }
       }
       if (statusNode) statusNode.textContent = `Day ${s.day ?? 1}, ${money(s.money)}`;
@@ -218,7 +218,15 @@ export function createUi(state, actions) {
       ['Net profit', money(last.net)], ['Customers served', String(last.served ?? 0)],
       ['Walked out', String(last.walked ?? 0)],
       ['Satisfaction', `${((last.satisfaction || 0) * 5).toFixed(1)} / 5`],
-    ].forEach(([label, value]) => card.append(rowPair(label, value)));
+    ].forEach(([label, value]) => {
+      const row = rowPair(label, value);
+      if (label === 'Net profit') {
+        const net = last.net || 0;
+        row.lastChild.textContent = `${net > 0 ? '+' : ''}${money(net)}`;
+        row.lastChild.style.color = net < 0 ? '#b3402f' : '#1f7a4d';
+      }
+      card.append(row);
+    });
     const chart = styled('div', 'display:flex;align-items:flex-end;gap:10px;height:110px;margin:18px 2px 26px');
     const entries = s.history || [];
     const maxNet = Math.max(1, ...entries.map((e) => e.net || 0));
