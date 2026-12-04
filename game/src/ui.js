@@ -152,9 +152,14 @@ export function createUi(state, actions) {
         const key = entries.map((e) => e?.text ?? '').join('\u0001');
         if (sig.log !== key) {
           sig.log = key;
-          logNode.innerHTML = `<div class="log-head">STREET WIRE</div>${entries
-            .map((e) => `<div class="log-row"><i></i><span>${esc(e?.text ?? '')}</span></div>`)
-            .join('')}`;
+          // Exactly one heading, then the rows — replaceChildren drops any
+          // stale children (including a duplicate heading) on every update.
+          const rows = entries.map((e) => {
+            const row = el('div', 'log-row');
+            row.append(el('i'), el('span', null, e?.text ?? ''));
+            return row;
+          });
+          logNode.replaceChildren(el('div', 'log-head', 'STREET WIRE'), ...rows);
         }
       }
       if (statusNode) statusNode.textContent = `Day ${s.day ?? 1}, ${money(s.money)}`;
@@ -212,7 +217,7 @@ export function createUi(state, actions) {
       ['Wages', money(-(last.wages || 0))], ['Tips', money(last.tips)],
       ['Net profit', money(last.net)], ['Customers served', String(last.served ?? 0)],
       ['Walked out', String(last.walked ?? 0)],
-      ['Satisfaction', `${(last.satisfaction || 0).toFixed(1)} / 5`],
+      ['Satisfaction', `${((last.satisfaction || 0) * 5).toFixed(1)} / 5`],
     ].forEach(([label, value]) => card.append(rowPair(label, value)));
     const chart = styled('div', 'display:flex;align-items:flex-end;gap:10px;height:110px;margin:18px 2px 26px');
     const entries = s.history || [];

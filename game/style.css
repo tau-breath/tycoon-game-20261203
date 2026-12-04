@@ -434,3 +434,7 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 #title button,#title .primary{padding:16px 64px;font:800 22px/1 inherit;letter-spacing:.04em;border-radius:16px;border:3px solid #c99a1e;background:linear-gradient(#f7d06a,#f2c14e);color:#0f4744;box-shadow:0 8px 0 #b8860b,0 14px 30px rgba(0,0,0,.3);cursor:pointer}
 #title button:active{transform:translateY(3px);box-shadow:0 4px 0 #b8860b}
 #report .report-card{display:block;background:#fffaf0;border-radius:18px;padding:24px 28px 22px;box-shadow:0 24px 60px rgba(10,40,38,.45);width:600px}
+#log .log-head:nth-of-type(n+2){display:none}
+#log{overflow:hidden}
+.log-row{border-bottom:1px solid rgba(15,71,68,.06)}
+.log-row:last-child{border-bottom:0}
