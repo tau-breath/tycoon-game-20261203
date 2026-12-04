@@ -1,4 +1,4 @@
-import { BUILDINGS, CLOCK, SLOTS, SPEEDS, START, TICKS_PER_SECOND, VIEW, slotRects } from './config.js';
+import { BUILDINGS, CLOCK, SPEEDS, START, TICKS_PER_SECOND, VIEW, slotRects } from './config.js';
 import { buildAt, createState, finishDay, hireStaff, nextDay, sellAt, startDay, unlockNext, upgradeAt } from './state.js';
 import { createCustomerField } from './customers.js';
 import { drawScene } from './render.js';
@@ -15,9 +15,6 @@ const ctx = canvas.getContext('2d');
 canvas.width = VIEW.width;
 canvas.height = VIEW.height;
 
-// config.js keeps startUnlocked on SLOTS but state.js reads START.startUnlocked;
-// backfill so createState doesn't produce an undefined unlock count.
-START.startUnlocked ??= SLOTS.startUnlocked;
 const state = createState(seed);
 const field = createCustomerField(state, state.rng);
 const rects = slotRects();
@@ -99,6 +96,7 @@ canvas.addEventListener('pointerleave', () => ui.setGhost(null, null));
 canvas.addEventListener('click', (e) => {
   const slot = slotAt(e);
   if (!slot) { state.selectedSlot = null; ui.setGhost(null, null); return; }
+  if (slot.index >= state.unlocked) { actions.unlock(); return; }
   const typeId = ui.selectedType ?? state.selectedType;
   if (typeId && (state.phase === 'play' || state.phase === 'report')) actions.build(slot.index, typeId);
   else state.selectedSlot = slot.index;
