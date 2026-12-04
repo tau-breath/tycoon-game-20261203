@@ -79,22 +79,17 @@ function drawSky(ctx, hour, timeMs) {
 function drawGround(ctx) {
   ctx.fillStyle = '#efe3c8';
   ctx.fillRect(PX, PY, PW, PH);
-  ctx.fillStyle = 'rgba(0,0,0,0.03)';
   let y = PY;
-  for (let row = 0; row < 6; row += 1) {
+  for (let row = 0; row <= 6; row += 1) {
     const rh = 26 + row * 1.6;
-    if (row % 2 === 1) ctx.fillRect(PX, y, PW, rh);
+    if (row < 6 && row % 2 === 1) {
+      ctx.fillStyle = 'rgba(0,0,0,0.03)';
+      ctx.fillRect(PX, y, PW, rh);
+    }
+    ctx.strokeStyle = 'rgba(122,96,62,0.12)';
+    ctx.beginPath(); ctx.moveTo(PX, y); ctx.lineTo(PX + PW, y); ctx.stroke();
     y += rh;
   }
-  ctx.strokeStyle = 'rgba(122,96,62,0.12)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  y = PY;
-  for (let row = 0; row <= 6; row += 1) {
-    ctx.moveTo(PX, y); ctx.lineTo(PX + PW, y);
-    y += 26 + row * 1.6;
-  }
-  ctx.stroke();
   const walkY = PY + PH - 74;
   ctx.fillStyle = '#e3d3b3';
   ctx.fillRect(0, walkY, VIEW.width, 74);
