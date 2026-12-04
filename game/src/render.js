@@ -244,12 +244,16 @@ export function drawScene(ctx, state, field, ui, timeMs) {
     const built = state.buildings[i];
     const r = RECTS[i];
     if (!built || !r) continue;
-    drawBuilding(ctx, r.x, r.y, r.width, r.height, built, { dusk });
+    try { drawBuilding(ctx, r.x, r.y, r.width, r.height, built, { dusk }); } catch { /* skip this one */ }
   }
-  for (const person of field?.customers ?? state?.customers ?? []) drawCustomer(ctx, person, timeMs);
+  for (const person of field?.customers ?? state?.customers ?? []) {
+    try { drawCustomer(ctx, person, timeMs); } catch { /* skip this one */ }
+  }
   for (const person of state?.staff ?? []) {
     const r = person?.slot != null ? RECTS[person.slot] : null;
-    drawStaff(ctx, r ? { ...person, x: r.x + r.width - 22, y: r.y + r.height - 18 } : person, timeMs);
+    try { drawStaff(ctx, r ? { ...person, x: r.x + r.width - 22, y: r.y + r.height - 18 } : person, timeMs); } catch { /* skip this one */ }
   }
-  drawParticles(ctx, [...(field?.particles ?? state?.particles ?? []), ...(field?.floats ?? state?.floats ?? []).map((f) => ({ ...f, kind: 'float' }))]);
+  try {
+    drawParticles(ctx, [...(field?.particles ?? state?.particles ?? []), ...(field?.floats ?? state?.floats ?? []).map((f) => ({ ...f, kind: 'float' }))]);
+  } catch { /* skip this one */ }
 }

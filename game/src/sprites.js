@@ -2,6 +2,7 @@
 import { COLORS, buildingById } from './config.js';
 
 const CARD_BG = '#fffaf0', COUNTER_BG = '#fff3da', FRAME = '#fff6e0', SIGN_INK = '#0f4744';
+const SIGN_BG = '#fffaf0';
 const PIP_FILL = '#f2c14e', PIP_EDGE = '#b98f22';
 const SHORT_NAMES = { lemonade: 'LEMON', coffee: 'JAVA', bakery: 'BREAD', dessert: 'CAKE', arcade: 'ARCADE', rooftop: 'ROOF' };
 
