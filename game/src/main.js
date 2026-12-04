@@ -167,3 +167,5 @@ if (scene && applyShot(state, field, ui, params)) {
   ui.showTitle();
   requestAnimationFrame(frame);
 }
+
+window.__lemon = { state, ui, actions };
