@@ -257,6 +257,9 @@ function typeGlyph(ctx, typeId, x, y, size, colour) {
   ctx.lineCap = 'butt';
 }
 
+// First time each ordering customer was seen, so the +$ text can rise once.
+const orderSeen = new WeakMap();
+
 function drawShopCard(ctx, rect, built, opts) {
   const type = buildingById(built?.typeId);
   const base = (type && type.color) || '#f2c14e';
@@ -518,10 +521,14 @@ export function drawScene(ctx, state, field, ui, timeMs) {
     try { drawShopCard(ctx, r, built, { dusk }); } catch { /* skip this one */ }
   }
   const crowd = field?.customers ?? state?.customers ?? [];
-  // Floating income texts over ordering customers.
+  for (const person of crowd) {
+    try { drawCustomer(ctx, person, timeMs); } catch { /* skip this one */ }
+  }
+  // Floating income texts over ordering customers: rise 12px over 300ms then bob gently.
+  const t = timeMs || 0;
   const ordering = crowd.filter((c) => c && c.phase === 'ordering').slice(0, 4);
   ctx.save();
-  ctx.font = '700 15px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.font = '700 13px -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 3;
@@ -529,14 +536,14 @@ export function drawScene(ctx, state, field, ui, timeMs) {
   ctx.fillStyle = '#1f7a4d';
   for (let i = 0; i < ordering.length; i += 1) {
     const c = ordering[i];
+    if (!orderSeen.has(c)) orderSeen.set(c, t);
+    const rise = Math.min(12, ((t - orderSeen.get(c)) / 300) * 12);
+    const bob = Math.sin(t / 500 + i) * 2;
     const inc = buildingById(state?.buildings?.[c.targetSlot]?.typeId)?.income ?? 6;
-    ctx.strokeText(`+$${Math.max(1, Math.round(inc))}`, c.x, c.y - 34 + Math.sin((timeMs || 0) / 420 + i) * 3);
-    ctx.fillText(`+$${Math.max(1, Math.round(inc))}`, c.x, c.y - 34 + Math.sin((timeMs || 0) / 420 + i) * 3);
+    ctx.strokeText(`+$${Math.max(1, Math.round(inc))}`, c.x, c.y + 6 - rise + bob);
+    ctx.fillText(`+$${Math.max(1, Math.round(inc))}`, c.x, c.y + 6 - rise + bob);
   }
   ctx.restore();
-  for (const person of crowd) {
-    try { drawCustomer(ctx, person, timeMs); } catch { /* skip this one */ }
-  }
   // Coin sparkles above the busiest slot.
   const queueCounts = {};
   for (const c of crowd) {

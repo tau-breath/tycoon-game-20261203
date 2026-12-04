@@ -446,3 +446,8 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 #log{max-height:470px}
 /* Single heading: the ::before pseudo-heading is retired — the DOM supplies one. */
 #log::before{content:none}
+
+/* Keep the log and inspector from overlapping: cap both panels' heights. */
+#log{max-height:402px}
+#inspector{max-height:214px}
+#inspector .ins-row{display:flex;justify-content:space-between;font-size:13px;padding:2px 0}
