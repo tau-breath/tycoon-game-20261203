@@ -166,6 +166,188 @@ function costPill(ctx, cx, y, label) {
   ctx.fillText(label, cx, y + 12);
 }
 
+function darken(hex, amount) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const f = 1 - amount;
+  const r = Math.round(((n >> 16) & 255) * f);
+  const g = Math.round(((n >> 8) & 255) * f);
+  const b = Math.round((n & 255) * f);
+  return `rgb(${r},${g},${b})`;
+}
+
+function typeGlyph(ctx, typeId, x, y, size, colour) {
+  ctx.strokeStyle = colour;
+  ctx.fillStyle = colour;
+  ctx.lineWidth = Math.max(2, size * 0.11);
+  ctx.lineCap = 'round';
+  if (typeId === 'lemonade') {
+    // Circle + leaf.
+    ctx.beginPath(); ctx.arc(x, y + size * 0.1, size * 0.38, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x + size * 0.05, y - size * 0.3);
+    ctx.quadraticCurveTo(x + size * 0.42, y - size * 0.42, x + size * 0.38, y - size * 0.02);
+    ctx.quadraticCurveTo(x + size * 0.16, y - size * 0.1, x + size * 0.05, y - size * 0.3);
+    ctx.fill();
+  } else if (typeId === 'coffee') {
+    // Cup + handle.
+    rr(ctx, x - size * 0.36, y - size * 0.34, size * 0.6, size * 0.68, size * 0.1); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + size * 0.3, y, size * 0.2, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+  } else if (typeId === 'bakery') {
+    // Three arcs.
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.arc(x + i * size * 0.34, y + size * 0.22, size * 0.26, Math.PI, 0);
+      ctx.stroke();
+    }
+  } else if (typeId === 'dessert') {
+    // Rect + candle.
+    rr(ctx, x - size * 0.32, y - size * 0.1, size * 0.64, size * 0.42, size * 0.08); ctx.fill();
+    ctx.lineWidth = Math.max(1.6, size * 0.08);
+    ctx.beginPath(); ctx.moveTo(x, y - size * 0.12); ctx.lineTo(x, y - size * 0.42); ctx.stroke();
+  } else if (typeId === 'arcade') {
+    // Circle + stick.
+    ctx.beginPath(); ctx.arc(x, y + size * 0.12, size * 0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = Math.max(2, size * 0.12);
+    ctx.beginPath();
+    ctx.moveTo(x, y - size * 0.42);
+    ctx.lineTo(x + size * 0.3, y - size * 0.18);
+    ctx.stroke();
+  } else {
+    // Mug + steam (rooftop and fallback).
+    rr(ctx, x - size * 0.34, y - size * 0.12, size * 0.62, size * 0.52, size * 0.12); ctx.fill();
+    ctx.lineWidth = Math.max(1.6, size * 0.09);
+    for (const sx of [-size * 0.14, size * 0.12]) {
+      ctx.beginPath();
+      ctx.moveTo(x + sx, y - size * 0.26);
+      ctx.quadraticCurveTo(x + sx + size * 0.12, y - size * 0.4, x + sx, y - size * 0.52);
+      ctx.stroke();
+    }
+  }
+  ctx.lineCap = 'butt';
+}
+
+function drawShopCard(ctx, rect, built, opts) {
+  const type = buildingById(built?.typeId);
+  const base = (type && type.color) || null;
+  const colour = darken(base, 0) || '#f2c14e';
+  const border = darken(base, 0.25) || '#b59038';
+  const shortName = (type && (type.sign || type.name)) || 'Shop';
+  const level = Math.max(1, Math.round(built?.level ?? 1));
+  const { x, y } = rect, w = rect.width, h = rect.height;
+  const band = 44;
+
+  ctx.save();
+  // Drop shadow.
+  ctx.fillStyle = 'rgba(90,70,40,0.18)';
+  rr(ctx, x, y + 8, w, h, 16);
+  ctx.fill();
+  // Card body.
+  ctx.fillStyle = '#fffaf0';
+  rr(ctx, x, y, w, h, 16);
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  // Body content clipped to the card.
+  ctx.save();
+  rr(ctx, x + 1.5, y + 1.5, w - 3, h - 3, 14);
+  ctx.clip();
+
+  // Counter band across the lower half.
+  const counterY = y + h / 2;
+  ctx.fillStyle = '#fff3da';
+  ctx.fillRect(x, counterY, w, y + h - counterY);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, counterY + 1); ctx.lineTo(x + w, counterY + 1);
+  ctx.stroke();
+
+  // Door centred on the counter.
+  const dw = 32, dh = 48, dx = x + w / 2 - dw / 2, dy = y + h - dh - 6;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(dx, dy + dh);
+  ctx.lineTo(dx, dy + 12);
+  ctx.arcTo(dx, dy, dx + dw, dy, 12);
+  ctx.arcTo(dx + dw, dy, dx + dw, dy + dh, 12);
+  ctx.lineTo(dx + dw, dy + dh);
+  ctx.closePath();
+  ctx.fillStyle = border;
+  ctx.globalAlpha = 0.35;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#fff3da';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#fffaf0';
+  ctx.beginPath(); ctx.arc(dx + dw - 8, dy + dh / 2, 2.6, 0, Math.PI * 2); ctx.fill();
+
+  // Windows either side of the door.
+  const winW = 36, winH = 30, winY = y + h / 2 - winH - 18;
+  for (const wx of [x + w * 0.16 - winW / 2, x + w * 0.84 - winW / 2]) {
+    ctx.fillStyle = opts?.dusk ? '#ffe9a8' : '#dff1f7';
+    rr(ctx, wx, winY, winW, winH, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#fff6e0';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Header band.
+  ctx.fillStyle = colour;
+  ctx.fillRect(x, y, w, band);
+  ctx.fillRect(x, y + band - 8, w, 8);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x, y + band - 16);
+  ctx.arcTo(x, y, x + w, y, 16);
+  ctx.arcTo(x + w, y, x + w, y + band, 16);
+  ctx.lineTo(x + w, y + band - 16);
+  ctx.closePath();
+  ctx.fillStyle = colour;
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#fffdf7';
+  ctx.font = '800 17px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(shortName, x + w / 2 + 8, y + band / 2 + 1);
+  // Glyph badge at the left of the band.
+  const bcx = x + 24, bcy = y + band / 2;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(bcx, bcy, 13, 0, Math.PI * 2); ctx.fill();
+  typeGlyph(ctx, type && type.id, bcx, bcy, 24, colour);
+  // Thin inner highlight at the very top.
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 3.5); ctx.lineTo(x + w - 10, y + 3.5);
+  ctx.stroke();
+
+  // Level pill and star pips.
+  const pillW = 46, pillH = 20, pillX = x + w - pillW - 10, pillY = y + band + 8;
+  ctx.fillStyle = '#f2c14e';
+  rr(ctx, pillX, pillY, pillW, pillH, 10);
+  ctx.fill();
+  ctx.fillStyle = '#0f4744';
+  ctx.font = '800 12px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`Lv ${level}`, pillX + pillW / 2, pillY + pillH / 2 + 1);
+  const stars = Math.min(3, Math.max(0, level - 1));
+  ctx.fillStyle = '#f2c14e';
+  for (let s = 0; s < stars; s += 1) {
+    const sxp = pillX + pillW / 2 + (s - (stars - 1) / 2) * 13;
+    ctx.beginPath(); ctx.arc(sxp, pillY + pillH + 11, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.restore();
+  ctx.textAlign = 'center';
+}
+
 function drawSlotShadows(ctx, state) {
   for (let i = 0; i < (state?.buildings?.length ?? 0); i += 1) {
     if (!state.buildings[i]) continue;
@@ -198,6 +380,10 @@ function drawSlots(ctx, state, ui) {
     ctx.strokeStyle = '#d8c39a';
     ctx.lineWidth = 2;
     rr(ctx, r.x, r.y, r.width, r.height, 16);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(180,150,105,0.35)';
+    ctx.lineWidth = 2;
+    rr(ctx, r.x + 12, r.y + 12, r.width - 24, r.height - 24, 10);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.strokeStyle = '#cbb083';
@@ -244,7 +430,7 @@ export function drawScene(ctx, state, field, ui, timeMs) {
     const built = state.buildings[i];
     const r = RECTS[i];
     if (!built || !r) continue;
-    try { drawBuilding(ctx, r.x, r.y, r.width, r.height, built, { dusk }); } catch { /* skip this one */ }
+    try { drawShopCard(ctx, r, built, { dusk }); } catch { /* skip this one */ }
   }
   for (const person of field?.customers ?? state?.customers ?? []) {
     try { drawCustomer(ctx, person, timeMs); } catch { /* skip this one */ }

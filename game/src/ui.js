@@ -167,74 +167,73 @@ export function createUi(state, actions) {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastNode?.classList.remove('is-on'), 2200);
   }
+  // Overlays carry every style inline (cssText) so no .card / palette rule in
+  // style.css can leak in and collapse their layout.
+  const styled = (tag, css, text) => { const n = el(tag, null, text); if (css) n.style.cssText = css; return n; };
+  const rowPair = (label, value) => {
+    const row = styled('div', 'display:flex;justify-content:space-between;gap:20px;padding:7px 2px;border-bottom:1px dashed #e6dcc6');
+    row.append(el('span', null, label), styled('b', 'font-weight:800;font-variant-numeric:tabular-nums', value));
+    return row;
+  };
+
   function showTitle() {
     const root = document.getElementById('title');
     if (!root) return;
-    const card = el('div', 'title-card');
-    const h1 = el('h1', null, 'LEMON LANE');
-    h1.classList.add('wordmark');
-    const sub = el('p', 'sub subtitle', 'from one lemonade stand to a café empire');
-    const hint = el('p', 'hint controls', 'Click a card, then a slot to build · Space pause · 1-6 build · R report');
-    const play = el('button', 'primary btn', 'Play');
+    root.style.cssText = 'position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 100% at 50% 0%, rgba(11,53,51,.62), rgba(11,53,51,.92))';
+    const card = styled('div', 'display:flex;flex-direction:column;align-items:center;gap:14px;padding:36px 48px;background:rgba(255,250,240,.94);border-radius:24px;box-shadow:0 30px 70px rgba(0,0,0,.35);border:3px solid rgba(242,193,78,.7)');
+    const play = styled('button', 'margin-top:6px;padding:16px 64px;font:800 22px/1 inherit;letter-spacing:.04em;border-radius:16px;border:3px solid #c99a1e;background:linear-gradient(#f7d06a,#f2c14e);color:#0f4744;box-shadow:0 8px 0 #b8860b;cursor:pointer', 'Play');
     play.type = 'button';
     play.addEventListener('click', () => actions.start?.());
-    card.append(h1, sub, hint, play);
+    card.append(
+      styled('h1', 'margin:0;font:900 76px/1 -apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.08em;color:#0f4744', 'LEMON LANE'),
+      styled('p', 'margin:0;font:600 20px/1.3 inherit;color:#b07a12', 'From one lemonade stand to a café empire'),
+      styled('p', 'margin:0;font:400 14px/1.4 inherit;color:#5a6f6d', 'Click a card, then a slot to build · Space to pause · 1-6 to build · R for the report'),
+      play,
+    );
     root.replaceChildren(card);
     root.hidden = false;
-    root.removeAttribute('hidden');
-    root.classList.add('is-open');
   }
 
   function hideTitle() {
     const root = document.getElementById('title');
     if (!root) return;
-    root.hidden = true;
-    root.classList.remove('is-open');
+    root.hidden = true; root.style.display = 'none'; root.textContent = '';
   }
 
   function showReport(s) {
     const root = document.getElementById('report');
     if (!root || !s) return;
-    const card = el('div', 'report-card');
-    card.append(el('h2', null, s.won ? 'Café Empire!' : `Day ${s.day} closed`));
-    const list = el('div', 'report-rows');
+    root.style.cssText = 'position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(10,40,38,.55)';
+    const card = styled('div', 'position:relative;width:620px;background:#fffaf0;border-radius:20px;padding:26px 30px;box-shadow:0 30px 70px rgba(0,0,0,.4);color:#0f4744;font:400 15px/1.4 inherit');
+    card.append(styled('h2', 'margin:0 0 14px;font:900 28px/1.2 inherit;color:#0f4744', s.won ? 'Café Empire!' : `Day ${s.day} closed`));
     const last = (s.history || [])[s.history.length - 1] || {};
-    const rows = [
+    [
       ['Revenue', money(last.revenue)], ['Ingredients', money(-(last.ingredients || 0))],
       ['Wages', money(-(last.wages || 0))], ['Tips', money(last.tips)],
       ['Net profit', money(last.net)], ['Customers served', String(last.served ?? 0)],
       ['Walked out', String(last.walked ?? 0)],
-      ['Satisfaction', `${Math.round((last.satisfaction || 0) * 100)}%`],
-    ];
-    for (const [label, value] of rows) {
-      const row = el('div', 'row report-row');
-      row.append(el('span', null, label), el('strong', (last.net ?? 0) < 0 ? 'negative' : null, value));
-      list.append(row);
-    }
-    const chart = el('div', 'chart');
+      ['Satisfaction', `${(last.satisfaction || 0).toFixed(1)} / 5`],
+    ].forEach(([label, value]) => card.append(rowPair(label, value)));
+    const chart = styled('div', 'display:flex;align-items:flex-end;gap:10px;height:110px;margin:18px 2px 26px');
     const entries = s.history || [];
-    const maxNet = Math.max(1, ...entries.map((e) => Math.abs(e.net || 0)));
+    const maxNet = Math.max(1, ...entries.map((e) => e.net || 0));
     entries.forEach((entry, i) => {
-      const bar = el('div', 'bar');
-      bar.style.height = `${Math.max(4, Math.round((Math.abs(entry.net || 0) / maxNet) * 100))}%`;
-      bar.dataset.value = money(entry.net || 0);
-      bar.append(el('small', null, `D${entry.day ?? i + 1}`));
+      const bar = styled('div', `flex:1;min-height:6px;border-radius:6px 6px 3px 3px;background:linear-gradient(#f2c14e,#dfa72c);position:relative;height:${Math.max(6, ((entry.net || 0) / maxNet) * 100)}%`);
+      bar.append(styled('small', 'position:absolute;left:0;right:0;bottom:-19px;text-align:center;font:400 12px/1 inherit;color:#5a6f6d', `D${entry.day ?? i + 1}`));
       chart.append(bar);
     });
-    const next = el('button', 'primary btn', s.won ? 'Play on' : 'Next day');
+    const next = styled('button', 'width:100%;height:48px;border-radius:12px;border:3px solid #c99a1e;background:linear-gradient(#f7d06a,#f2c14e);color:#0f4744;font:800 17px/1 inherit;cursor:pointer', s.won ? 'Play on' : 'Next day');
     next.type = 'button';
-    next.addEventListener('click', () => actions.nextDay?.());
-    card.append(list, chart, next);
-    root.replaceChildren(el('div', 'backdrop'), card);
+    next.addEventListener('click', () => (s.won ? actions.start?.() : actions.nextDay?.()));
+    card.append(chart, next);
+    root.replaceChildren(styled('div', 'position:absolute;inset:0'), card);
     root.hidden = false;
-    root.removeAttribute('hidden');
   }
 
   function hideReport() {
     const root = document.getElementById('report');
     if (!root) return;
-    root.hidden = true;
-    root.replaceChildren();
+    root.hidden = true; root.style.display = 'none'; root.textContent = '';
   }
 
   return {
