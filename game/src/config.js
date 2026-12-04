@@ -210,6 +210,11 @@ export const COLORS = {
   skin: ['#f3c7a6', '#e0a67a', '#c68642', '#8d5524', '#f6d7c3'],
   shirt: ['#e25b4a', '#3aa89a', '#7c6cf0', '#f0c14a', '#5aa7e0', '#e07a2f'],
   hair: ['#2c241c', '#6b3a28', '#c4a574', '#1a1a1a', '#a33b2b'],
+  sidewalk: '#e8dbc1',
+  sidewalkEdge: '#c8b38d',
+  fountainStone: '#d9ceb9',
+  fountainWater: '#6ec4cf',
+  windowGlow: '#ffdf8e',
 };
 
 export function buildingById(id) {

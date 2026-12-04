@@ -80,13 +80,13 @@ function typeGlyph(ctx, id, cx, cy) {
 export function drawBuilding(ctx, x, y, w, h, building, opts) {
   const type = buildingById(building?.typeId) || {};
   const wall = type.color || '#e8b48a', dark = shade(wall, -0.28);
-  const dusk = Boolean(opts?.dusk);
+  const glowAmt = num(opts?.windowGlow, (opts?.dusk || opts?.night) ? 1 : 0);
   const bw = num(w, 120), bh = num(h, 90), bx = num(x, 0), by = num(y, 0);
   ctx.save();
   // 1. Contact shadow.
-  ctx.fillStyle = 'rgba(60,45,25,0.18)';
+  ctx.fillStyle = 'rgba(60,45,25,0.20)';
   ctx.beginPath();
-  ctx.ellipse(bx + bw / 2, by + bh - 1, bw * 0.46, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(bx + bw / 2, by + bh - 1, bw * 0.47, 7, 0, 0, Math.PI * 2);
   ctx.fill();
   // 2. White card frame.
   ctx.fillStyle = CARD_BG;
@@ -95,89 +95,108 @@ export function drawBuilding(ctx, x, y, w, h, building, opts) {
   ctx.strokeStyle = dark;
   ctx.lineWidth = 2;
   ctx.stroke();
-  // 3. Inset front (top 60%) + cream counter (bottom 40%).
+  // 3. Inset front (top 58%) + cream counter + sidewalk strip along bottom.
   const inX = bx + 6, inY = by + 6, inW = bw - 12, inH = bh - 12;
-  const frontH = Math.round(inH * 0.6), counterY = inY + frontH;
+  const walkH = 11, walkY = inY + inH - walkH;
+  const frontH = Math.round((inH - walkH) * 0.62), counterY = inY + frontH;
+  ctx.save();
+  roundRect(ctx, inX, inY, inW, inH, 9);
+  ctx.clip();
   const fg = ctx.createLinearGradient(inX, inY, inX, inY + frontH);
-  fg.addColorStop(0, shade(wall, 0.12));
+  fg.addColorStop(0, shade(wall, 0.14));
   fg.addColorStop(1, wall);
   ctx.fillStyle = fg;
-  roundRect(ctx, inX, inY, inW, frontH + 8, 9);
-  ctx.fill();
+  ctx.fillRect(inX, inY, inW, frontH + 4);
   ctx.fillStyle = COUNTER_BG;
-  roundRect(ctx, inX, counterY, inW, inH - frontH, 9);
-  ctx.fill();
+  ctx.fillRect(inX, counterY, inW, walkY - counterY);
+  // Bottom sidewalk strip.
+  ctx.fillStyle = COLORS.sidewalk || '#e8dbc1';
+  ctx.fillRect(inX, walkY, inW, walkH);
+  ctx.fillStyle = COLORS.sidewalkEdge || '#c8b38d';
+  ctx.fillRect(inX, walkY, inW, 2);
+  // Directional side shading: bright left highlight, shaded right edge.
+  const sideGrad = ctx.createLinearGradient(inX, inY, inX + inW, inY);
+  sideGrad.addColorStop(0, 'rgba(255,255,245,0.24)');
+  sideGrad.addColorStop(0.18, 'rgba(255,255,245,0)');
+  sideGrad.addColorStop(0.82, 'rgba(28,18,8,0)');
+  sideGrad.addColorStop(1, 'rgba(28,18,8,0.20)');
+  ctx.fillStyle = sideGrad;
+  ctx.fillRect(inX, inY, inW, inH);
   ctx.strokeStyle = dark;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(inX, counterY);
   ctx.lineTo(inX + inW, counterY);
   ctx.stroke();
-  // 4. Awning: 8 stripes, 7 scallops, 3px drop shadow.
-  const awnX = inX, awnW = inW, awnY = inY, awnH = 22, half = awnW / 8;
-  ctx.fillStyle = 'rgba(40,30,20,0.16)';
-  ctx.fillRect(awnX, awnY + awnH, awnW, 3);
+  // 4. Awning: 8 stripes, scallops, soft cast shadow on facade.
+  const awnX = inX, awnW = inW, awnY = inY + 14, awnH = 18, half = awnW / 8;
+  const awnSh = ctx.createLinearGradient(awnX, awnY + awnH, awnX, awnY + awnH + 14);
+  awnSh.addColorStop(0, 'rgba(30,18,8,0.26)');
+  awnSh.addColorStop(1, 'rgba(30,18,8,0)');
+  ctx.fillStyle = awnSh;
+  ctx.fillRect(awnX, awnY + awnH, awnW, 14);
   for (let i = 0; i < 8; i += 1) {
-    ctx.fillStyle = i % 2 ? shade(wall, 0.2) : wall;
+    ctx.fillStyle = i % 2 ? shade(wall, 0.24) : wall;
     ctx.fillRect(awnX + i * half, awnY, half + 0.5, awnH);
     ctx.beginPath();
-    ctx.arc(awnX + (i + 0.5) * half, awnY + awnH - 7, half / 2, 0, Math.PI);
+    ctx.arc(awnX + (i + 0.5) * half, awnY + awnH, half / 2, 0, Math.PI);
     ctx.fill();
   }
-  // 5. Two framed windows on the front.
+  // 5. Two framed windows with warm interior glow.
   const winY = awnY + awnH + 8;
   for (const wx of [inX + 8, inX + inW - 42]) {
-    if (dusk) {
-      ctx.fillStyle = 'rgba(255,233,168,0.35)';
-      roundRect(ctx, wx - 4, winY - 4, 42, 38, 8);
+    if (glowAmt > 0) {
+      ctx.fillStyle = `rgba(255,212,110,${(0.32 + glowAmt * 0.24).toFixed(2)})`;
+      roundRect(ctx, wx - 5, winY - 5, 44, 38, 8);
       ctx.fill();
     }
     ctx.fillStyle = '#fff6e0';
-    roundRect(ctx, wx, winY, 34, 30, 5);
+    roundRect(ctx, wx, winY, 34, 28, 5);
     ctx.fill();
-    const gg = ctx.createLinearGradient(wx, winY, wx, winY + 30);
-    gg.addColorStop(0, dusk ? '#ffe9a8' : '#dff1f7');
-    gg.addColorStop(1, dusk ? '#f6c86a' : '#b9dfe9');
+    const gg = ctx.createLinearGradient(wx, winY, wx, winY + 28);
+    gg.addColorStop(0, glowAmt > 0 ? '#fff2b2' : '#fff6d8');
+    gg.addColorStop(1, glowAmt > 0 ? '#f6b84c' : '#f2d99b');
     ctx.fillStyle = gg;
-    roundRect(ctx, wx + 3, winY + 3, 28, 24, 3);
+    roundRect(ctx, wx + 3, winY + 3, 28, 22, 3);
     ctx.fill();
   }
-  // 6. Door centred on the counter strip.
-  const dx = bx + bw / 2 - 15, dh = 44, dy = counterY + (bh - 6 - counterY - dh) / 2;
+  // 6. Door resting on the sidewalk strip.
+  const dx = bx + bw / 2 - 14, dh = Math.min(36, Math.max(20, walkY - counterY - 4)), dy = walkY - dh;
   ctx.fillStyle = '#fff6e0';
-  roundRect(ctx, dx - 3, dy - 3, 36, dh + 6, 12);
+  roundRect(ctx, dx - 3, dy - 3, 34, dh + 3, 10);
   ctx.fill();
   ctx.fillStyle = dark;
   ctx.beginPath();
   ctx.moveTo(dx, dy + dh);
-  ctx.lineTo(dx, dy + 12);
-  ctx.arcTo(dx, dy, dx + 15, dy, 12);
-  ctx.arcTo(dx + 30, dy, dx + 30, dy + 12, 12);
-  ctx.lineTo(dx + 30, dy + dh);
+  ctx.lineTo(dx, dy + 10);
+  ctx.arcTo(dx, dy, dx + 14, dy, 10);
+  ctx.arcTo(dx + 28, dy, dx + 28, dy + 10, 10);
+  ctx.lineTo(dx + 28, dy + dh);
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = COUNTER_BG;
-  ctx.beginPath(); ctx.arc(dx + 24, dy + dh / 2, 2, 0, Math.PI * 2); ctx.fill();
-  // 7. Name plate + type badge on the counter strip.
+  ctx.beginPath(); ctx.arc(dx + 22, dy + dh / 2, 2, 0, Math.PI * 2); ctx.fill();
+  // 7. Single hanging sign above the awning (no duplicate name).
   const nameText = String(SHORT_NAMES[type.id] || type.sign || 'SHOP').slice(0, 7);
-  ctx.font = '800 13px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.font = '800 12px -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const textW = ctx.measureText(nameText).width;
-  const plateW = Math.max(56, textW + 40), plateH = 20;
-  const plateX = bx + bw / 2 - plateW / 2, plateY = counterY - plateH - 6;
+  const plateW = Math.max(54, textW + 34), plateH = 18;
+  const plateX = bx + bw / 2 - plateW / 2, plateY = inY + 1;
   ctx.fillStyle = CARD_BG;
   roundRect(ctx, plateX, plateY, plateW, plateH, 6);
   ctx.fill();
   ctx.strokeStyle = dark;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.8;
   ctx.stroke();
   ctx.fillStyle = SIGN_INK;
-  ctx.fillText(nameText, plateX + plateW / 2 + 8, plateY + plateH / 2 + 0.5);
-  const badgeX = plateX + 13, badgeY = plateY + plateH / 2;
+  ctx.fillText(nameText, plateX + plateW / 2 + 7, plateY + plateH / 2 + 0.5);
+  const badgeX = plateX + 12, badgeY = plateY + plateH / 2;
   ctx.fillStyle = dark;
-  ctx.beginPath(); ctx.arc(badgeX, badgeY, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(badgeX, badgeY, 7, 0, Math.PI * 2); ctx.fill();
   typeGlyph(ctx, type.id, badgeX, badgeY);
+  ctx.restore();
   // 8. Level stars + warm top highlight.
   const level = Math.max(1, Math.min(3, num(building?.level, 1)));
   for (let i = 0; i < level; i += 1) {
@@ -316,12 +335,22 @@ export function drawParticles(ctx, particles) {
     const x = num(p.x, 0), y = num(p.y, 0);
     ctx.globalAlpha = a;
     if (p.text != null || p.kind === 'float') {
-      ctx.font = '700 14px -apple-system, "Segoe UI", Roboto, sans-serif';
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = COLORS.cream;
-      ctx.strokeText(String(p.text ?? ''), x, y);
-      ctx.fillStyle = p.good === false ? '#d04545' : '#2f7d46';
-      ctx.fillText(String(p.text ?? ''), x, y);
+      const label = String(p.text ?? '');
+      ctx.font = '800 13px -apple-system, "Segoe UI", Roboto, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const pw = Math.max(30, tw + 12), ph = 20;
+      const good = p.good !== false;
+      ctx.fillStyle = 'rgba(20,30,24,0.16)';
+      roundRect(ctx, x - pw / 2, y - ph / 2 + 2, pw, ph, 10);
+      ctx.fill();
+      ctx.fillStyle = '#fffdf5';
+      roundRect(ctx, x - pw / 2, y - ph / 2, pw, ph, 10);
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = good ? '#1f7a4d' : '#c94545';
+      ctx.stroke();
+      ctx.fillStyle = good ? '#16683f' : '#b83232';
+      ctx.fillText(label, x, y + 0.5);
     } else {
       ctx.fillStyle = PIP_FILL;
       ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
