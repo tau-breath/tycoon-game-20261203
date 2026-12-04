@@ -82,27 +82,37 @@ function drawGround(ctx) {
   g.addColorStop(1, '#eadcc0');
   ctx.fillStyle = g;
   ctx.fillRect(PX, PY, PW, PH);
+  // Widely spaced horizontal seams only: no vertical lines, so it stops reading as brick.
   ctx.save();
   ctx.beginPath(); ctx.rect(PX, PY, PW, PH); ctx.clip();
-  ctx.strokeStyle = 'rgba(150,120,80,0.07)';
+  ctx.strokeStyle = 'rgba(150,120,80,0.05)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let y = PY + 52; y < PY + PH; y += 52) {
+  for (let i = 0, y = PY + 96; i < 5 && y < PY + PH; i += 1, y += 96) {
     ctx.moveTo(PX, y + 0.5); ctx.lineTo(PX + PW, y + 0.5);
   }
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(150,120,80,0.05)';
-  ctx.beginPath();
-  for (let x = PX + 68; x < PX + PW; x += 68) {
-    ctx.moveTo(x + 0.5, PY); ctx.lineTo(x + 0.5, PY + PH);
-  }
-  ctx.stroke();
   ctx.restore();
-  const pool = ctx.createRadialGradient(VIEW.width / 2, PY - 40, 30, VIEW.width / 2, PY - 40, PW * 0.7);
+  // Soft pool of light over the middle of the plaza.
+  const pool = ctx.createRadialGradient(640, 250, 30, 640, 250, PW * 0.7);
   pool.addColorStop(0, 'rgba(255,250,225,0.55)');
   pool.addColorStop(1, 'rgba(255,250,225,0)');
   ctx.fillStyle = pool;
-  ctx.fillRect(0, 0, VIEW.width, PY + PH);
+  ctx.fillRect(PX, PY, PW, PH);
+  // A few stable pebbles (fixed LCG so every frame matches).
+  let seed = 20261203;
+  const next = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  ctx.fillStyle = 'rgba(120,95,60,0.08)';
+  for (let i = 0; i < 12; i += 1) {
+    const pxp = PX + 20 + next() * (PW - 40);
+    const pyp = PY + 40 + next() * (PH - 110);
+    ctx.beginPath();
+    ctx.arc(pxp, pyp, 1 + next() * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = 'rgba(255,246,214,0.45)';
   ctx.fillRect(PX, PY, PW, 34);
   const walkY = PY + PH - 70;
@@ -268,7 +278,7 @@ function drawShopCard(ctx, rect, built, opts) {
   ctx.fillStyle = '#fffaf0';
   rr(ctx, x, y, w, h, 16);
   ctx.fill();
-  ctx.fillStyle = rgba(base, 0.18);
+  ctx.fillStyle = rgba(base, 0.34);
   rr(ctx, x, y, w, h, 16);
   ctx.fill();
   // Outer border in the darkened type colour.
@@ -282,7 +292,7 @@ function drawShopCard(ctx, rect, built, opts) {
 
   // Counter/desk across the lower body.
   const counterY = y + h / 2 + 6;
-  ctx.fillStyle = rgba(dark, 0.25);
+  ctx.fillStyle = rgba(dark, 0.42);
   rr(ctx, x + 8, counterY, w - 16, y + h - 14 - counterY, 8);
   ctx.fill();
 
@@ -352,8 +362,10 @@ function drawShopCard(ctx, rect, built, opts) {
   const awnY = y + band, stripes = 8, sw = w / stripes, scallop = sw / 2;
   ctx.fillStyle = 'rgba(90,70,40,0.22)';
   ctx.fillRect(x, awnY + awnH, w, 3);
+  ctx.fillStyle = 'rgba(90,70,40,0.22)';
+  ctx.fillRect(x, awnY + awnH, w, 8);
   for (let s = 0; s < stripes; s += 1) {
-    ctx.fillStyle = s % 2 === 0 ? colour : light;
+    ctx.fillStyle = s % 2 === 0 ? colour : (lighten(base, 0.45) || light);
     ctx.fillRect(x + s * sw, awnY, sw, awnH);
     ctx.beginPath();
     ctx.arc(x + s * sw + scallop, awnY + awnH, scallop, 0, Math.PI);
@@ -365,14 +377,19 @@ function drawShopCard(ctx, rect, built, opts) {
   rr(ctx, x + 3, y + 3, w - 6, h - 6, 13);
   ctx.stroke();
 
+  // Shop name repeated in the lower body, centred above the counter.
+  ctx.fillStyle = '#3a2a12';
+  ctx.font = '700 15px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(shortName, x + w / 2, counterY - 14);
+
   // Big icon badge on the left of the lower body.
   const icY = y + h / 2 - 4;
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(x + 46, icY, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 46, icY, 28, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = colour;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.stroke();
-  typeGlyph(ctx, type && type.id, x + 46, icY, 34, colour);
+  typeGlyph(ctx, type && type.id, x + 46, icY, 34, darken(base, 0.3) || colour);
 
   // Level chip sits behind the counter on the right of the badge.
   const chipW = 40, chipH = 18;
@@ -393,10 +410,14 @@ function drawShopCard(ctx, rect, built, opts) {
   ctx.textAlign = 'center';
   ctx.fillText(`Lv ${level}`, pillX + pillW / 2, pillY + pillH / 2 + 1);
   const stars = Math.min(3, Math.max(0, level - 1));
-  ctx.fillStyle = '#f2c14e';
   for (let s = 0; s < stars; s += 1) {
-    const sxp = pillX + pillW / 2 + (s - (stars - 1) / 2) * 13;
-    ctx.beginPath(); ctx.arc(sxp, pillY + pillH + 12, 4, 0, Math.PI * 2); ctx.fill();
+    const sxp = pillX + pillW / 2 + (s - (stars - 1) / 2) * 15;
+    ctx.beginPath(); ctx.arc(sxp, pillY + pillH + 13, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f2c14e';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90,60,20,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
   ctx.restore();
   ctx.restore();
@@ -487,8 +508,23 @@ export function drawScene(ctx, state, field, ui, timeMs) {
     if (!built || !r) continue;
     try { drawShopCard(ctx, r, built, { dusk }); } catch { /* skip this one */ }
   }
-  for (const person of field?.customers ?? state?.customers ?? []) {
+  const crowd = field?.customers ?? state?.customers ?? [];
+  for (const person of crowd) {
     try { drawCustomer(ctx, person, timeMs); } catch { /* skip this one */ }
+  }
+  if (crowd.length > 0) {
+    ctx.save();
+    for (let i = 0; i < 3 && i < crowd.length; i += 1) {
+      const cxp = (crowd[i]?.x ?? 0) + 18;
+      const cyp = (crowd[i]?.y ?? 0) - 26 + Math.sin((timeMs || 0) / 300 + i) * 3;
+      ctx.beginPath(); ctx.arc(cxp, cyp, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#f2c14e';
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#c9971f';
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   for (const person of state?.staff ?? []) {
     const r = person?.slot != null ? RECTS[person.slot] : null;
