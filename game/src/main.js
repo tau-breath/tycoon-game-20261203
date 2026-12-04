@@ -149,9 +149,10 @@ function frame(now) {
 }
 
 document.title = `Lemon Lane — Day ${state.day}`;
-if (params.get('shot') && applyShot(state, field, ui, params)) {
-  ui.hideTitle?.();
-  if (params.get('shot') !== 'report') ui.hideReport?.();
+const scene = params.get('shot');
+if (scene && applyShot(state, field, ui, params)) {
+  if (scene !== 'title') ui.hideTitle?.();
+  if (scene !== 'report') ui.hideReport?.();
   let painted = 0;
   ui.sync?.(state);
   requestAnimationFrame(function paint() {

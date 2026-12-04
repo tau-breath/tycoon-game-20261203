@@ -57,6 +57,7 @@ export function applyShot(state, field, ui, params) {
     person(state, 0, 'arriving', 6);
     person(state, 8, 'arriving', 7);
     ui.showTitle?.();
+    state.phase = 'title';
     return true;
   }
   if (scene === 'report') {

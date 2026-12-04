@@ -181,6 +181,7 @@ export function createUi(state, actions) {
     card.append(h1, sub, hint, play);
     root.replaceChildren(card);
     root.hidden = false;
+    root.removeAttribute('hidden');
     root.classList.add('is-open');
   }
 
@@ -226,6 +227,7 @@ export function createUi(state, actions) {
     card.append(list, chart, next);
     root.replaceChildren(el('div', 'backdrop'), card);
     root.hidden = false;
+    root.removeAttribute('hidden');
   }
 
   function hideReport() {
