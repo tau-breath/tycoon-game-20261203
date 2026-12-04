@@ -7,7 +7,8 @@ const SKINS = ['#f2c9a0', '#d9a06b', '#a8683f'];
 const HAIRS = ['#2e2620', '#6b4423', '#c9a24b', '#8a8f98'];
 const CLOTHES = ['#c44b86', '#3d2e8a', '#2f9e8f', '#e07a2f'];
 
-function person(state, slot, phase, k) {
+function person(state, field, slot, phase, k) {
+  const customers = field?.customers ?? state.customers;
   const rect = slotRects()[slot % 9];
   const side = k % 2 === 0 ? -1 : 1;
   const queue = phase === 'queuing' || phase === 'ordering';
@@ -20,7 +21,7 @@ function person(state, slot, phase, k) {
     hair: HAIRS[(k * 2 + 1) % HAIRS.length], shape: k % 3,
     walkPhase: state.rng() * Math.PI * 2, bubble: null, serveLeft: 0,
   };
-  state.customers.push(customer);
+  customers.push(customer);
   return customer;
 }
 

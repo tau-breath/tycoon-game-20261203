@@ -408,16 +408,20 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 #palette > .card .card-cost{font-size:15px;font-weight:900;color:#e2725b;grid-column:1/-1}
 
 /* Log column: hide duplicate heading and stop overflow. */
+#log .log-head + .log-head{display:none}
+#log > .log-head:nth-of-type(2){display:none}
 #log .log-head:not(:first-child){display:none}
 #log{overflow:hidden}
-.log-row{overflow:hidden}
+.log-row{overflow:hidden;padding:5px 0;font-size:13px;line-height:1.3}
 
 /* Inspector must not collide with the palette's right end. */
 #inspector{width:332px;right:12px;bottom:16px}
 #palette{right:auto}
 
 /* Tidier top bar. */
-#hud .hud-money{font-size:24px;font-weight:900;letter-spacing:-.02em}
+#hud{background:linear-gradient(#fdf7ea,#f6efe2)}
+#hud .hud-day{font-size:15px}
+#hud .hud-money{font-size:25px;font-weight:900;letter-spacing:-.02em}
 #hud .hud-day,#hud .hud-clock{font-weight:700}
 #hud .speeds button{width:34px;height:28px;border-radius:8px}
 #hud .price input[type=range]{width:120px}
