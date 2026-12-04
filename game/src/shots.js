@@ -41,28 +41,28 @@ export function applyShot(state, field, ui, params) {
   state.rng = rng;
   const scene = params.get('shot') || '';
   if (scene === 'plot') {
-    state.money = 340; state.day = 2; state.unlocked = 6; state.phase = 'play';
+    state.day = 2; state.phase = 'play'; state.unlocked = 9; state.money = 999999;
     buildAt(state, 0, ids[0]);
     buildAt(state, 1, ids[1]);
-    state.money = 340; state.price = 1;
+    state.money = 340; state.price = 1; state.unlocked = 6;
     pushLog(state, 'Day 2 opens at the plaza.');
     pushLog(state, 'Lemonade first, coffee next door.');
     pushLog(state, 'Set a fair price and wait.');
     return true;
   }
   if (scene === 'title') {
-    state.money = 5200; state.day = 5; state.unlocked = 9; state.phase = 'play';
+    state.day = 5; state.unlocked = 9; state.phase = 'play'; state.money = 999999;
     [ids[0], ids[1], ids[2], ids[3], ids[4], ids[5], ids[1]].forEach((id, i) => buildAt(state, i, id));
     state.money = 5200;
-    for (let k = 0; k < 6; k += 1) person(state, k % 4, 'queuing', k);
-    person(state, 0, 'arriving', 6);
-    person(state, 8, 'arriving', 7);
+    for (let k = 0; k < 6; k += 1) person(state, field, k % 4, 'queuing', k);
+    person(state, field, 0, 'arriving', 6);
+    person(state, field, 8, 'arriving', 7);
     ui.showTitle?.();
     state.phase = 'title';
     return true;
   }
   if (scene === 'report') {
-    state.money = 3200; state.day = 1; state.unlocked = 6; state.phase = 'report';
+    state.day = 1; state.phase = 'play'; state.unlocked = 9; state.money = 999999;
     for (let i = 0; i < 6; i += 1) buildAt(state, i, ids[i % ids.length]);
     state.money = 1240;
     state.history = [];
@@ -77,17 +77,17 @@ export function applyShot(state, field, ui, params) {
     }
     state.book = { revenue: 900, ingredients: 270, wages: 160, tips: 60, served: 66, walked: 1, satisfaction: 0.85 * 20, satisfactionCount: 20 };
     cash += 900 + 60 - 270 - 160;
-    state.money = cash;
+    state.money = 3458;
     finishDay(state);
     ui.showReport?.(state);
     return true;
   }
   if (scene === 'night') {
-    state.money = 8200; state.day = 9; state.unlocked = 9; state.phase = 'play';
+    state.day = 9; state.unlocked = 9; state.phase = 'play'; state.money = 999999;
     for (let i = 0; i < 9; i += 1) buildAt(state, i, ids[i % ids.length]);
     [3, 1, 2, 1, 3, 2, 1, 2, 3].forEach((level, i) => { if (state.buildings[i]) state.buildings[i].level = level; });
     state.money = 8200;
-    for (let k = 0; k < 5; k += 1) person(state, k % 9, 'queuing', k);
+    for (let k = 0; k < 5; k += 1) person(state, field, k % 9, 'queuing', k);
     state.hour = 19.65; state.reputation = 4.6; state.price = 1.05;
     pushLog(state, 'Evening bump on the lane.');
     pushLog(state, 'Rooftop Espresso is pulling lines.');
@@ -96,13 +96,13 @@ export function applyShot(state, field, ui, params) {
     return true;
   }
   if (scene !== 'busy') return false;
-  state.money = 4300; state.day = 6; state.unlocked = 9; state.phase = 'play';
+  state.day = 6; state.unlocked = 9; state.phase = 'play'; state.money = 999999;
   for (let i = 0; i < 9; i += 1) buildAt(state, i, ids[i % ids.length]);
   for (let s = 0; s < 4; s += 1) hireStaff(state);
   state.money = 4300;
-  for (let k = 0; k < 8; k += 1) person(state, k % 9, k % 3 === 0 ? 'ordering' : 'queuing', k);
-  person(state, 0, 'arriving', 8);
-  person(state, 8, 'arriving', 9);
+  for (let k = 0; k < 9; k += 1) person(state, field, k % 9, k % 3 === 0 ? 'ordering' : 'queuing', k);
+  person(state, field, 0, 'arriving', 8);
+  person(state, field, 8, 'arriving', 9);
   state.hour = 14.33; state.reputation = 4.2; state.price = 1.1;
   pushLog(state, 'Lunch rush in full swing.');
   pushLog(state, 'All nine stands staffed.');
