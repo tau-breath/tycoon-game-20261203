@@ -170,7 +170,7 @@ export function createUi(state, actions) {
   function showTitle() {
     const root = document.getElementById('title');
     if (!root) return;
-    const card = el('div', 'card');
+    const card = el('div', 'title-card');
     const h1 = el('h1', null, 'LEMON LANE');
     h1.classList.add('wordmark');
     const sub = el('p', 'sub subtitle', 'from one lemonade stand to a café empire');
@@ -195,7 +195,7 @@ export function createUi(state, actions) {
   function showReport(s) {
     const root = document.getElementById('report');
     if (!root || !s) return;
-    const card = el('div', 'card report-card');
+    const card = el('div', 'report-card');
     card.append(el('h2', null, s.won ? 'Café Empire!' : `Day ${s.day} closed`));
     const list = el('div', 'report-rows');
     const last = (s.history || [])[s.history.length - 1] || {};
