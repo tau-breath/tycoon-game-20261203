@@ -400,3 +400,24 @@ button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
 #report .chart{display:flex !important;align-items:flex-end;gap:10px;height:110px;margin:18px 0 26px}
 #report .bar{min-height:4px}
 #report .card > button{display:block;width:100%;height:46px}
+
+/* Palette cards: each child is .card and inherits a 520px width otherwise. */
+#palette > .card{width:138px !important;min-width:138px !important;flex:0 0 138px !important;height:92px !important;padding:8px 10px !important;display:grid !important;grid-template-columns:26px 1fr;grid-template-rows:28px 18px 22px;gap:2px 6px;align-items:center;background:#fffaf0 !important;border:2px solid #e6dcc6;border-radius:14px;box-shadow:0 6px 14px rgba(15,71,68,.14);cursor:pointer}
+#palette > .card.is-selected{border-color:#f2c14e;box-shadow:0 0 0 3px rgba(242,193,78,.45)}
+#palette > .card .card-name{font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:1/-1}
+#palette > .card .card-cost{font-size:15px;font-weight:900;color:#e2725b;grid-column:1/-1}
+
+/* Log column: hide duplicate heading and stop overflow. */
+#log .log-head:not(:first-child){display:none}
+#log{overflow:hidden}
+.log-row{overflow:hidden}
+
+/* Inspector must not collide with the palette's right end. */
+#inspector{width:332px;right:12px;bottom:16px}
+#palette{right:auto}
+
+/* Tidier top bar. */
+#hud .hud-money{font-size:24px;font-weight:900;letter-spacing:-.02em}
+#hud .hud-day,#hud .hud-clock{font-weight:700}
+#hud .speeds button{width:34px;height:28px;border-radius:8px}
+#hud .price input[type=range]{width:120px}
