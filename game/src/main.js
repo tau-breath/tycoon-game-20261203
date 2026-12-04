@@ -1,4 +1,4 @@
-import { BUILDINGS, CLOCK, SPEEDS, TICKS_PER_SECOND, VIEW, slotRects } from './config.js';
+import { BUILDINGS, CLOCK, SLOTS, SPEEDS, START, TICKS_PER_SECOND, VIEW, slotRects } from './config.js';
 import { buildAt, createState, finishDay, hireStaff, nextDay, sellAt, startDay, unlockNext, upgradeAt } from './state.js';
 import { createCustomerField } from './customers.js';
 import { drawScene } from './render.js';
@@ -15,6 +15,9 @@ const ctx = canvas.getContext('2d');
 canvas.width = VIEW.width;
 canvas.height = VIEW.height;
 
+// config.js keeps startUnlocked on SLOTS but state.js reads START.startUnlocked;
+// backfill so createState doesn't produce an undefined unlock count.
+START.startUnlocked ??= SLOTS.startUnlocked;
 const state = createState(seed);
 const field = createCustomerField(state, state.rng);
 const rects = slotRects();
@@ -131,7 +134,9 @@ function letterbox() {
 window.addEventListener('resize', letterbox);
 letterbox();
 ui.mount();
+window.__lemon = { state, ui, actions };
 
+try {
 let accumulator = 0;
 let last = performance.now();
 function frame(now) {
@@ -164,8 +169,7 @@ if (scene && applyShot(state, field, ui, params)) {
   });
 } else {
   state.phase = 'title';
-  ui.showTitle();
   requestAnimationFrame(frame);
+  try { ui.showTitle(); } catch (err) { console.error('showTitle failed', err); }
 }
-
-window.__lemon = { state, ui, actions };
+} catch (err) { console.error('boot failed', err); }
