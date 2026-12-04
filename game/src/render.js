@@ -260,163 +260,156 @@ function typeGlyph(ctx, typeId, x, y, size, colour) {
 function drawShopCard(ctx, rect, built, opts) {
   const type = buildingById(built?.typeId);
   const base = (type && type.color) || '#f2c14e';
-  const colour = darken(base, 0) || '#f2c14e';
   const dark = darken(base, 0.3) || '#aa8436';
-  const light = lighten(base, 0.3) || '#f7dc9c';
+  const light = lighten(base, 0.45) || '#f7dc9c';
   const shortName = (type && (type.sign || type.name)) || 'Shop';
-  const level = Math.max(1, Math.round(built?.level ?? 1));
+  const level = Math.min(3, Math.max(1, Math.round(built?.level ?? 1)));
   const { x, y } = rect, w = rect.width, h = rect.height;
-  const band = 44;
-  const awnH = 26;
+  const band = 46;
+  const awnH = 24;
+  const awnY = y + band + 6;
+  const counterY = y + h * 0.55;
+  const counterH = y + h - counterY;
+  // Five-point star path, 2r pixels tall.
+  const starPath = (cx, cy, r) => {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const ang = -Math.PI / 2 + i * Math.PI / 5;
+      const rad = i % 2 === 0 ? r : r * 0.45;
+      const px = cx + Math.cos(ang) * rad;
+      const py = cy + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  };
 
   ctx.save();
   // Drop shadow.
   ctx.fillStyle = 'rgba(90,70,40,0.18)';
   rr(ctx, x, y + 8, w, h, 16);
   ctx.fill();
-  // Card body: warm base with a light tint of the type colour.
+  // Card body: opaque warm base washed in the type colour.
   ctx.fillStyle = '#fffaf0';
   rr(ctx, x, y, w, h, 16);
   ctx.fill();
-  ctx.fillStyle = rgba(base, 0.34);
+  ctx.fillStyle = rgba(base, 0.55);
   rr(ctx, x, y, w, h, 16);
   ctx.fill();
-  // Outer border in the darkened type colour.
+  // 4px border in the darkened type colour.
   ctx.strokeStyle = dark;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 4;
   ctx.stroke();
+  // 1px inner light line, inset 3px.
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = 1;
+  rr(ctx, x + 3, y + 3, w - 6, h - 6, 13);
+  ctx.stroke();
+
   // Body content clipped to the card.
   ctx.save();
-  rr(ctx, x + 1.5, y + 1.5, w - 3, h - 3, 14);
+  rr(ctx, x + 2, y + 2, w - 4, h - 4, 14);
   ctx.clip();
 
-  // Counter/desk across the lower body.
-  const counterY = y + h / 2 + 6;
-  ctx.fillStyle = rgba(dark, 0.42);
-  rr(ctx, x + 8, counterY, w - 16, y + h - 14 - counterY, 8);
-  ctx.fill();
+  // Counter: cream band across the lower 45% with a dark top line.
+  ctx.fillStyle = '#fff6e2';
+  ctx.fillRect(x, counterY, w, counterH);
+  ctx.fillStyle = dark;
+  ctx.fillRect(x, counterY, w, 2);
 
-  // Door centred on the lower body.
-  const dw = 32, dh = 48, dx = x + w / 2 - dw / 2, dy = y + h - dh - 6;
+  // Door centred in the counter band, dark at 55% alpha with a cream frame.
+  const dw = Math.min(34, w * 0.22), dh = counterH * 0.58;
+  const dx = x + w / 2 - dw / 2, dy = y + h - dh - 6;
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(dx, dy + dh);
-  ctx.lineTo(dx, dy + 12);
-  ctx.arcTo(dx, dy, dx + dw, dy, 12);
-  ctx.arcTo(dx + dw, dy, dx + dw, dy + dh, 12);
+  ctx.lineTo(dx, dy + 10);
+  ctx.arcTo(dx, dy, dx + dw, dy, 10);
+  ctx.arcTo(dx + dw, dy, dx + dw, dy + dh, 10);
   ctx.lineTo(dx + dw, dy + dh);
   ctx.closePath();
+  ctx.strokeStyle = '#fff6e2';
+  ctx.lineWidth = 6; // 3px frame outside the door edge
+  ctx.stroke();
+  ctx.globalAlpha = 0.55;
   ctx.fillStyle = dark;
-  ctx.globalAlpha = 0.35;
   ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = rgba(base, 0.3);
-  ctx.lineWidth = 3;
-  ctx.stroke();
   ctx.restore();
-  ctx.fillStyle = '#fffaf0';
-  ctx.beginPath(); ctx.arc(dx + dw - 8, dy + dh / 2, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff6e2';
+  ctx.beginPath(); ctx.arc(dx + dw - 7, dy + dh / 2, 2.4, 0, Math.PI * 2); ctx.fill();
 
-  // Windows either side of the door, frames tinted with the type colour.
-  const winW = 36, winH = 30, winY = y + h / 2 - winH - 14;
-  for (const wx of [x + w * 0.16 - winW / 2, x + w * 0.84 - winW / 2]) {
-    ctx.fillStyle = opts?.dusk ? '#ffe9a8' : '#dff1f7';
+  // Windows either side of the door; glass warms up with a glow at dusk.
+  const winW = Math.min(40, w * 0.24), winH = Math.min(30, counterH * 0.3);
+  const winY = counterY + counterH * 0.42;
+  for (const wx of [x + w * 0.18 - winW / 2, x + w * 0.82 - winW / 2]) {
+    ctx.save();
+    if (opts?.dusk) {
+      ctx.shadowColor = 'rgba(255,196,92,0.85)';
+      ctx.shadowBlur = 5;
+    }
+    ctx.fillStyle = opts?.dusk ? '#ffe6a2' : '#e8f6fb';
     rr(ctx, wx, winY, winW, winH, 5);
     ctx.fill();
-    ctx.strokeStyle = rgba(base, 0.3);
+    ctx.restore();
+    ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = dark;
+    ctx.lineWidth = 1;
+    rr(ctx, wx + 3, winY + 3, winW - 6, winH - 6, 3);
     ctx.stroke();
   }
 
-  // Header band.
-  ctx.fillStyle = colour;
+  // Header band: dark with a soft shadow along its bottom edge.
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.fillRect(x, y + band, w, 2);
+  ctx.fillStyle = dark;
   ctx.fillRect(x, y, w, band);
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x, y + band);
-  ctx.arcTo(x, y, x + w, y, 16);
-  ctx.arcTo(x + w, y, x + w, y + band, 16);
-  ctx.lineTo(x + w, y + band);
-  ctx.closePath();
-  ctx.fillStyle = colour;
-  ctx.fill();
-  ctx.restore();
   ctx.fillStyle = '#fffdf7';
-  ctx.font = '800 17px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.font = '800 18px -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(shortName, x + w / 2 + 8, y + band / 2 + 1);
-  // Glyph badge at the left of the band.
-  const bcx = x + 24, bcy = y + band / 2;
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(bcx, bcy, 13, 0, Math.PI * 2); ctx.fill();
-  typeGlyph(ctx, type && type.id, bcx, bcy, 24, colour);
-  // Thin inner highlight at the very top.
-  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x + 10, y + 3.5); ctx.lineTo(x + w - 10, y + 3.5);
-  ctx.stroke();
+  ctx.fillText(shortName, x + w / 2, y + band / 2 + 1);
 
-  // Awning under the header: stripes with a scalloped edge and shadow.
-  const awnY = y + band, stripes = 8, sw = w / stripes, scallop = sw / 2;
-  ctx.fillStyle = 'rgba(90,70,40,0.22)';
-  ctx.fillRect(x, awnY + awnH, w, 3);
-  ctx.fillStyle = 'rgba(90,70,40,0.22)';
-  ctx.fillRect(x, awnY + awnH, w, 8);
+  // Awning: striped scallops hanging just below the header.
+  const stripes = Math.max(6, Math.round(w / 26)), sw = w / stripes, scallop = sw / 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.18)';
   for (let s = 0; s < stripes; s += 1) {
-    ctx.fillStyle = s % 2 === 0 ? colour : (lighten(base, 0.45) || light);
+    ctx.beginPath();
+    ctx.arc(x + s * sw + scallop, awnY + awnH + 3, scallop, 0, Math.PI);
+    ctx.fill();
+  }
+  for (let s = 0; s < stripes; s += 1) {
+    ctx.fillStyle = s % 2 === 0 ? (lighten(base, 0.45) || light) : base;
     ctx.fillRect(x + s * sw, awnY, sw, awnH);
     ctx.beginPath();
     ctx.arc(x + s * sw + scallop, awnY + awnH, scallop, 0, Math.PI);
     ctx.fill();
   }
-  // Inner border in the type colour.
-  ctx.strokeStyle = rgba(base, 0.7);
-  ctx.lineWidth = 3;
-  rr(ctx, x + 3, y + 3, w - 6, h - 6, 13);
-  ctx.stroke();
 
-  // Shop name repeated in the lower body, centred above the counter.
-  ctx.fillStyle = '#3a2a12';
-  ctx.font = '700 15px -apple-system, "Segoe UI", Roboto, sans-serif';
-  ctx.fillText(shortName, x + w / 2, counterY - 14);
-
-  // Big icon badge on the left of the lower body.
-  const icY = y + h / 2 - 4;
+  // Glyph badge, top-left of the body between awning and counter.
+  const bcx = x + 34, bcy = (awnY + awnH + counterY) / 2;
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(x + 46, icY, 28, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = colour;
+  ctx.beginPath(); ctx.arc(bcx, bcy, 27, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = dark;
   ctx.lineWidth = 4;
   ctx.stroke();
-  typeGlyph(ctx, type && type.id, x + 46, icY, 34, darken(base, 0.3) || colour);
+  typeGlyph(ctx, type && type.id, bcx, bcy, 32, dark);
 
-  // Level chip sits behind the counter on the right of the badge.
-  const chipW = 40, chipH = 18;
-  ctx.fillStyle = rgba(dark, 0.4);
-  rr(ctx, x + 86, icY + 10, chipW, chipH, 6);
-  ctx.fill();
+  // Shop name repeated at the top of the counter band.
+  ctx.fillStyle = '#3a2a12';
+  ctx.font = '800 14px -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.fillText(shortName, x + w / 2, counterY + 14);
 
-  // Level pill and star pips on the right.
-  const pillW = 46, pillH = 20, pillX = x + w - pillW - 10, pillY = y + band + awnH + 10;
-  ctx.fillStyle = '#ffffff';
-  rr(ctx, pillX, pillY, pillW, pillH, 10);
-  ctx.fill();
-  ctx.strokeStyle = rgba(base, 0.5);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.fillStyle = colour;
-  ctx.font = '800 12px -apple-system, "Segoe UI", Roboto, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(`Lv ${level}`, pillX + pillW / 2, pillY + pillH / 2 + 1);
-  const stars = Math.min(3, Math.max(0, level - 1));
-  for (let s = 0; s < stars; s += 1) {
-    const sxp = pillX + pillW / 2 + (s - (stars - 1) / 2) * 15;
-    ctx.beginPath(); ctx.arc(sxp, pillY + pillH + 13, 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#f2c14e';
+  // Level stars, bottom-right of the counter band.
+  const starY = y + h - 14, starR = 6;
+  for (let s = 0; s < 3; s += 1) {
+    const sxp = x + w - 20 - (2 - s) * 16;
+    starPath(ctx, sxp, starY, starR);
+    ctx.fillStyle = s < level ? '#f7b731' : 'rgba(255,255,255,0.6)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(90,60,20,0.55)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#8a5a00';
+    ctx.lineWidth = 1;
     ctx.stroke();
   }
   ctx.restore();
